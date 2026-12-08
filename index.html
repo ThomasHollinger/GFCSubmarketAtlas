@@ -459,7 +459,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
             <input type="checkbox" id="toggleMajorRoads" disabled> Major Roads
           </label>
           <label class="map-overlay-toggle satellite-reference-toggle" title="Show city and place names over satellite imagery">
-            <input type="checkbox" id="toggleCityNames" disabled> City Names
+            <input type="checkbox" id="toggleCityNames" disabled> Cities
           </label>
           <button id="resetBtn">Reset View</button>
         </div>
@@ -674,7 +674,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=satellite-roads-city-names-1';
+      script.src = 'app-v2_10_19.js?v=satellite-roads-cities-separate-1';
       script.async = false;
       document.body.appendChild(script);
     };
