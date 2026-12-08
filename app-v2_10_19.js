@@ -3483,14 +3483,28 @@ function rebuildNewDealsLayer() {
   const authorized = newDealAuthorizedUser(state.newDealsUser);
   const shouldBeVisible = authorized && (anyNewDealCategoryEnabled() || !!state.builderFilters.SelectedCommunities);
   if (state.newDealsLayer && state.map.hasLayer(state.newDealsLayer)) state.map.removeLayer(state.newDealsLayer);
-  state.newDealsLayer = L.layerGroup((authorized ? visiblePrivateDeals() : []).map(deal => {
+  const selectedPinsMode = !!state.builderFilters.SelectedCommunities;
+  const dealLayer = selectedPinsMode
+    ? L.markerClusterGroup({
+    chunkedLoading: true,
+    chunkInterval: 120,
+    chunkDelay: 30,
+    showCoverageOnHover: false,
+    spiderfyOnMaxZoom: true,
+    zoomToBoundsOnClick: true,
+    maxClusterRadius: 48,
+    spiderfyDistanceMultiplier: 1.25
+  })
+    : L.layerGroup();
+  state.newDealsLayer = dealLayer;
+  (authorized ? visiblePrivateDeals() : []).forEach(deal => {
     const marker = L.marker([Number(deal.lat), Number(deal.lng)], { icon: newDealIcon(deal), zIndexOffset: 1200, newDealId: deal.id });
     marker._atlasDirectionsLabel = deal.name || newDealCategoryLabel(deal);
     applyScopePinLabel(marker, deal.name || newDealCategoryLabel(deal));
     marker.bindPopup(() => newDealPopupContent(deal), { minWidth: 220, autoPan: false });
     enableMarkerHoverPopup(marker);
-    return marker;
-  }));
+    state.newDealsLayer.addLayer(marker);
+  });
   if (shouldBeVisible) state.newDealsLayer.addTo(state.map);
   updateNewDealsUI();
 }
@@ -5705,7 +5719,18 @@ function buildBuilderLayer() {
   const wasVisible = state.builderLayer && state.map && state.map.hasLayer(state.builderLayer);
   if (state.builderLayer && state.map && state.map.hasLayer(state.builderLayer)) state.map.removeLayer(state.builderLayer);
   state.builderMarkerIndex = new Map();
-  state.builderLayer = L.layerGroup();
+  state.builderLayer = state.builderFilters?.SelectedCommunities
+    ? L.markerClusterGroup({
+    chunkedLoading: true,
+    chunkInterval: 120,
+    chunkDelay: 30,
+    showCoverageOnHover: false,
+    spiderfyOnMaxZoom: true,
+    zoomToBoundsOnClick: true,
+    maxClusterRadius: 48,
+    spiderfyDistanceMultiplier: 1.25
+  })
+    : L.layerGroup();
   activeBuilderSubdivisions().forEach(feature => {
     const coords = feature.geometry && feature.geometry.coordinates;
     if (!coords || coords.length < 2) return;
