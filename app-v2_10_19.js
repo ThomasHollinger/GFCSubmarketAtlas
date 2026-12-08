@@ -5712,7 +5712,7 @@ function selectedPinsClusterOptions() {
     chunkInterval: 120,
     chunkDelay: 30,
     showCoverageOnHover: false,
-    spiderfyOnMaxZoom: true,
+    spiderfyOnMaxZoom: false,
     zoomToBoundsOnClick: false,
     maxClusterRadius: 48,
     spiderfyDistanceMultiplier: 1.25
@@ -5722,8 +5722,8 @@ function selectedPinsClusterOptions() {
 function enableSelectedPinsSpiderfy(layer) {
   if (!layer || layer._selectedPinsSpiderfyEnabled) return layer;
   layer._selectedPinsSpiderfyEnabled = true;
-  // Leaflet.markercluster normally zooms toward a cluster when it is clicked.
-  // In Selected Communities, fan the pins out at the current zoom instead.
+  // Use click only to reveal overlapping pins. Keep the map's zoom and center
+  // unchanged; clicking elsewhere or pressing Escape closes the spider layout.
   layer.on('clusterclick', event => {
     if (event.originalEvent && L.DomEvent) L.DomEvent.stop(event.originalEvent);
     if (event.layer && typeof event.layer.spiderfy === 'function') event.layer.spiderfy();
@@ -7654,6 +7654,26 @@ function setReferenceOverlay(name, enabled) {
   updateReferenceOverlayToggleStyle(name === 'floodZones' ? 'toggleFloodZones' : 'toggleContours', enabled);
 }
 
+function syncSatelliteReferenceOverlays() {
+  if (!state.map) return;
+  const isSatellite = document.getElementById('basemapSelect')?.value === 'satellite';
+  const controls = [
+    ['majorRoads', 'toggleMajorRoads'],
+    ['cityNames', 'toggleCityNames']
+  ];
+  controls.forEach(([name, id]) => {
+    const input = document.getElementById(id);
+    const layer = state.referenceOverlays[name];
+    if (input) input.disabled = !isSatellite;
+    const shouldShow = !!isSatellite && !!input?.checked;
+    if (layer) {
+      if (shouldShow && !state.map.hasLayer(layer)) layer.addTo(state.map);
+      else if (!shouldShow && state.map.hasLayer(layer)) state.map.removeLayer(layer);
+    }
+    updateReferenceOverlayToggleStyle(id, shouldShow);
+  });
+}
+
 function initMap() {
   state.map = L.map('map', { zoomControl: false, preferCanvas: true });
   L.control.zoom({ position: 'bottomright' }).addTo(state.map);
@@ -7682,6 +7702,12 @@ function initMap() {
   state.map.createPane('contourReferencePane');
   state.map.getPane('contourReferencePane').style.zIndex = 270;
   state.map.getPane('contourReferencePane').style.pointerEvents = 'none';
+  state.map.createPane('satelliteRoadsPane');
+  state.map.getPane('satelliteRoadsPane').style.zIndex = 280;
+  state.map.getPane('satelliteRoadsPane').style.pointerEvents = 'none';
+  state.map.createPane('satelliteCityNamesPane');
+  state.map.getPane('satelliteCityNamesPane').style.zIndex = 285;
+  state.map.getPane('satelliteCityNamesPane').style.pointerEvents = 'none';
   state.map.createPane('addressLabelPane');
   state.map.getPane('addressLabelPane').style.zIndex = 590;
   state.map.getPane('addressLabelPane').style.pointerEvents = 'auto';
@@ -7711,6 +7737,27 @@ function initMap() {
       maxZoom: 20,
       opacity: 0.72,
       attribution: 'Elevation contours: USGS The National Map / 3DEP'
+    }
+  );
+
+  state.referenceOverlays.majorRoads = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+    {
+      pane: 'satelliteRoadsPane',
+      minZoom: 3,
+      maxZoom: 20,
+      maxNativeZoom: 19,
+      attribution: 'Roads &copy; Esri, HERE, Garmin, USGS, EPA, NPS'
+    }
+  );
+  state.referenceOverlays.cityNames = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places_Alternate/MapServer/tile/{z}/{y}/{x}',
+    {
+      pane: 'satelliteCityNamesPane',
+      minZoom: 3,
+      maxZoom: 20,
+      maxNativeZoom: 19,
+      attribution: 'Place names &copy; Esri, HERE, Garmin, USGS, EPA, NPS'
     }
   );
 
@@ -9135,6 +9182,7 @@ function bindUI() {
     Object.values(state.basemaps).forEach(l => state.map.removeLayer(l));
     state.basemaps[e.target.value].addTo(state.map);
     state.basemaps[e.target.value].bringToBack();
+    syncSatelliteReferenceOverlays();
   });
   document.getElementById('toggleFloodZones')?.addEventListener('change', e => {
     setReferenceOverlay('floodZones', e.target.checked);
@@ -9142,6 +9190,9 @@ function bindUI() {
   document.getElementById('toggleContours')?.addEventListener('change', e => {
     setReferenceOverlay('contours', e.target.checked);
   });
+  document.getElementById('toggleMajorRoads')?.addEventListener('change', syncSatelliteReferenceOverlays);
+  document.getElementById('toggleCityNames')?.addEventListener('change', syncSatelliteReferenceOverlays);
+  syncSatelliteReferenceOverlays();
 }
 
 initMap();
