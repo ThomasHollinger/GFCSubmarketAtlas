@@ -3485,16 +3485,7 @@ function rebuildNewDealsLayer() {
   if (state.newDealsLayer && state.map.hasLayer(state.newDealsLayer)) state.map.removeLayer(state.newDealsLayer);
   const selectedPinsMode = !!state.builderFilters.SelectedCommunities;
   const dealLayer = selectedPinsMode
-    ? L.markerClusterGroup({
-    chunkedLoading: true,
-    chunkInterval: 120,
-    chunkDelay: 30,
-    showCoverageOnHover: false,
-    spiderfyOnMaxZoom: true,
-    zoomToBoundsOnClick: true,
-    maxClusterRadius: 48,
-    spiderfyDistanceMultiplier: 1.25
-  })
+    ? enableSelectedPinsSpiderfy(L.markerClusterGroup(selectedPinsClusterOptions()))
     : L.layerGroup();
   state.newDealsLayer = dealLayer;
   (authorized ? visiblePrivateDeals() : []).forEach(deal => {
@@ -5715,21 +5706,37 @@ function renderBuilderCard(summary) {
   </div>`;
 }
 
-function buildBuilderLayer() {
-  const wasVisible = state.builderLayer && state.map && state.map.hasLayer(state.builderLayer);
-  if (state.builderLayer && state.map && state.map.hasLayer(state.builderLayer)) state.map.removeLayer(state.builderLayer);
-  state.builderMarkerIndex = new Map();
-  state.builderLayer = state.builderFilters?.SelectedCommunities
-    ? L.markerClusterGroup({
+function selectedPinsClusterOptions() {
+  return {
     chunkedLoading: true,
     chunkInterval: 120,
     chunkDelay: 30,
     showCoverageOnHover: false,
     spiderfyOnMaxZoom: true,
-    zoomToBoundsOnClick: true,
+    zoomToBoundsOnClick: false,
     maxClusterRadius: 48,
     spiderfyDistanceMultiplier: 1.25
-  })
+  };
+}
+
+function enableSelectedPinsSpiderfy(layer) {
+  if (!layer || layer._selectedPinsSpiderfyEnabled) return layer;
+  layer._selectedPinsSpiderfyEnabled = true;
+  // Leaflet.markercluster normally zooms toward a cluster when it is clicked.
+  // In Selected Communities, fan the pins out at the current zoom instead.
+  layer.on('clusterclick', event => {
+    if (event.originalEvent && L.DomEvent) L.DomEvent.stop(event.originalEvent);
+    if (event.layer && typeof event.layer.spiderfy === 'function') event.layer.spiderfy();
+  });
+  return layer;
+}
+
+function buildBuilderLayer() {
+  const wasVisible = state.builderLayer && state.map && state.map.hasLayer(state.builderLayer);
+  if (state.builderLayer && state.map && state.map.hasLayer(state.builderLayer)) state.map.removeLayer(state.builderLayer);
+  state.builderMarkerIndex = new Map();
+  state.builderLayer = state.builderFilters?.SelectedCommunities
+    ? enableSelectedPinsSpiderfy(L.markerClusterGroup(selectedPinsClusterOptions()))
     : L.layerGroup();
   activeBuilderSubdivisions().forEach(feature => {
     const coords = feature.geometry && feature.geometry.coordinates;
