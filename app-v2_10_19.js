@@ -7654,123 +7654,6 @@ function setReferenceOverlay(name, enabled) {
   updateReferenceOverlayToggleStyle(name === 'floodZones' ? 'toggleFloodZones' : 'toggleContours', enabled);
 }
 
-let satelliteCityNamesRefreshTimer = null;
-let satelliteCityNamesRequestId = 0;
-let satelliteCityNamesLastKey = '';
-const satelliteCityNamesCache = new Map();
-
-function satelliteCityNamesLabelHtml(name, place) {
-  const level = place === 'city' ? 'city' : (place === 'town' ? 'town' : 'village');
-  return `<span class="satellite-place-label satellite-place-label-${level}">${escapeHtml(name)}</span>`;
-}
-
-function satelliteCityNamesIcon(name, place) {
-  return L.divIcon({
-    className: '',
-    html: satelliteCityNamesLabelHtml(name, place),
-    iconSize: [1, 1],
-    iconAnchor: [0, 0]
-  });
-}
-
-function satelliteCityNamesKey(bounds, zoom) {
-  const round = value => Number(value).toFixed(2);
-  return [zoom, round(bounds.getSouth()), round(bounds.getWest()), round(bounds.getNorth()), round(bounds.getEast())].join('|');
-}
-
-function satelliteCityNamesQuery(bounds, zoom) {
-  const south = Math.max(-85, bounds.getSouth());
-  const west = Math.max(-180, bounds.getWest());
-  const north = Math.min(85, bounds.getNorth());
-  const east = Math.min(180, bounds.getEast());
-  const box = `${south.toFixed(5)},${west.toFixed(5)},${north.toFixed(5)},${east.toFixed(5)}`;
-  const places = zoom >= 10 ? 'city|town|village' : (zoom >= 7 ? 'city|town' : 'city');
-  return `[out:json][timeout:25];nwr["place"~"^(${places})$"]["name"](${box});out center tags;`;
-}
-
-function scheduleSatelliteCityNamesRefresh(delay = 280) {
-  window.clearTimeout(satelliteCityNamesRefreshTimer);
-  satelliteCityNamesRefreshTimer = window.setTimeout(refreshSatelliteCityNames, delay);
-}
-
-function setSatelliteCityNameRasterFallback(show) {
-  const layer = state.referenceOverlays.cityNamesRasterFallback;
-  if (!state.map || !layer) return;
-  const enabled = !!show && document.getElementById('basemapSelect')?.value === 'satellite' && !!document.getElementById('toggleCityNames')?.checked;
-  if (enabled && !state.map.hasLayer(layer)) layer.addTo(state.map);
-  else if (!enabled && state.map.hasLayer(layer)) state.map.removeLayer(layer);
-}
-
-async function refreshSatelliteCityNames() {
-  if (!state.map) return;
-  const satellite = document.getElementById('basemapSelect')?.value === 'satellite';
-  const enabled = satellite && !!document.getElementById('toggleCityNames')?.checked;
-  const layer = state.referenceOverlays.cityNames;
-  if (!enabled) {
-    satelliteCityNamesRequestId++;
-    satelliteCityNamesLastKey = '';
-    layer?.clearLayers?.();
-    setSatelliteCityNameRasterFallback(false);
-    return;
-  }
-
-  const zoom = state.map.getZoom();
-  if (zoom < 7) {
-    layer.clearLayers();
-    satelliteCityNamesLastKey = '';
-    setSatelliteCityNameRasterFallback(true);
-    return;
-  }
-
-  const bounds = state.map.getBounds().pad(0.04);
-  const key = satelliteCityNamesKey(bounds, zoom);
-  if (key === satelliteCityNamesLastKey) return;
-  satelliteCityNamesLastKey = key;
-  const requestId = ++satelliteCityNamesRequestId;
-  try {
-    let places = satelliteCityNamesCache.get(key);
-    if (!places) {
-      const data = await fetchOverpass(satelliteCityNamesQuery(bounds, zoom));
-      places = (data.elements || []).filter(element => {
-        const lat = element.lat !== undefined ? element.lat : element.center?.lat;
-        const lon = element.lon !== undefined ? element.lon : element.center?.lon;
-        return Number.isFinite(Number(lat)) && Number.isFinite(Number(lon)) && String(element.tags?.name || '').trim();
-      }).map(element => ({
-        lat: Number(element.lat !== undefined ? element.lat : element.center.lat),
-        lon: Number(element.lon !== undefined ? element.lon : element.center.lon),
-        tags: element.tags || {}
-      }));
-      if (satelliteCityNamesCache.size > 48) satelliteCityNamesCache.clear();
-      satelliteCityNamesCache.set(key, places);
-    }
-    if (requestId !== satelliteCityNamesRequestId || !state.map ||
-        document.getElementById('basemapSelect')?.value !== 'satellite' ||
-        !document.getElementById('toggleCityNames')?.checked) return;
-    layer.clearLayers();
-    if (!places.length) {
-      setSatelliteCityNameRasterFallback(true);
-      return;
-    }
-    setSatelliteCityNameRasterFallback(false);
-    places.forEach(place => {
-      const name = String(place.tags.name).trim();
-      const type = String(place.tags.place || 'city');
-      L.marker([Number(place.lat), Number(place.lon)], {
-        pane: 'satelliteCityNamesPane',
-        icon: satelliteCityNamesIcon(name, type),
-        interactive: false,
-        keyboard: false,
-        zIndexOffset: 700
-      }).addTo(layer);
-    });
-  } catch (err) {
-    if (requestId !== satelliteCityNamesRequestId) return;
-    satelliteCityNamesLastKey = '';
-    setSatelliteCityNameRasterFallback(true);
-    console.warn('Could not load satellite city labels; showing the Esri place-name fallback:', err);
-  }
-}
-
 function syncSatelliteReferenceOverlays() {
   if (!state.map) return;
   const isSatellite = document.getElementById('basemapSelect')?.value === 'satellite';
@@ -7783,19 +7666,12 @@ function syncSatelliteReferenceOverlays() {
     const layer = state.referenceOverlays[name];
     if (input) input.disabled = !isSatellite;
     const shouldShow = !!isSatellite && !!input?.checked;
-    if (name === 'majorRoads' && layer) {
+    if (layer) {
       if (shouldShow && !state.map.hasLayer(layer)) layer.addTo(state.map);
       else if (!shouldShow && state.map.hasLayer(layer)) state.map.removeLayer(layer);
-    }
-    if (name === 'cityNames' && layer) {
-      if (shouldShow && !state.map.hasLayer(layer)) layer.addTo(state.map);
-      else if (!shouldShow && state.map.hasLayer(layer)) state.map.removeLayer(layer);
-      if (!shouldShow) setSatelliteCityNameRasterFallback(false);
-      else if (state.map.getZoom() < 7) setSatelliteCityNameRasterFallback(true);
     }
     updateReferenceOverlayToggleStyle(id, shouldShow);
   });
-  scheduleSatelliteCityNamesRefresh();
 }
 
 function initMap() {
@@ -7874,15 +7750,14 @@ function initMap() {
       attribution: 'Roads &copy; Esri, HERE, Garmin, USGS, EPA, NPS'
     }
   );
-  state.referenceOverlays.cityNames = L.layerGroup();
-  state.referenceOverlays.cityNames.getAttribution = () => '<a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>';
-  state.referenceOverlays.cityNamesRasterFallback = L.tileLayer(
+  state.referenceOverlays.cityNames = L.tileLayer(
     'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places_Alternate/MapServer/tile/{z}/{y}/{x}',
     {
-      pane: 'satelliteCityNamesPane',
+      pane: 'overlayPane',
       minZoom: 3,
       maxZoom: 20,
       maxNativeZoom: 19,
+      opacity: 1,
       attribution: 'Place names &copy; Esri, HERE, Garmin, USGS, EPA, NPS'
     }
   );
@@ -7895,11 +7770,6 @@ function initMap() {
     return d;
   };
   state.legend = legend;
-  state.map.on('moveend zoomend', () => {
-    if (document.getElementById('basemapSelect')?.value === 'satellite' && document.getElementById('toggleCityNames')?.checked) {
-      scheduleSatelliteCityNamesRefresh();
-    }
-  });
 }
 
 async function loadData() {
@@ -9313,12 +9183,6 @@ function bindUI() {
     Object.values(state.basemaps).forEach(l => state.map.removeLayer(l));
     state.basemaps[e.target.value].addTo(state.map);
     state.basemaps[e.target.value].bringToBack();
-    if (e.target.value !== 'satellite') {
-      satelliteCityNamesRequestId++;
-      satelliteCityNamesLastKey = '';
-      state.referenceOverlays.cityNames?.clearLayers?.();
-      setSatelliteCityNameRasterFallback(false);
-    }
     syncSatelliteReferenceOverlays();
   });
   document.getElementById('toggleFloodZones')?.addEventListener('change', e => {
