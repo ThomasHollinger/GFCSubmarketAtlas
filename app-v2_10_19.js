@@ -7654,24 +7654,130 @@ function setReferenceOverlay(name, enabled) {
   updateReferenceOverlayToggleStyle(name === 'floodZones' ? 'toggleFloodZones' : 'toggleContours', enabled);
 }
 
+const SATELLITE_CITY_VECTOR_URL = 'https://basemaps.arcgis.com/arcgis/rest/services/World_Basemap_v2/VectorTileServer';
+const SATELLITE_CITY_ATTRIBUTION = 'City labels: Esri, TomTom, Garmin, FAO, NOAA, USGS, &copy; OpenStreetMap contributors, and the GIS User Community';
+const satelliteCityTileCache = new Map();
+let satelliteCityRequest = 0;
+
+function loadSatelliteCityTile(z, x, y) {
+  const key = `${z}/${y}/${x}`;
+  if (satelliteCityTileCache.has(key)) return satelliteCityTileCache.get(key);
+  const pending = (async () => {
+    const { VectorTile, PbfReader } = window.AtlasAddressTiles || {};
+    if (!VectorTile || !PbfReader) throw new Error('City tile decoder is unavailable');
+    const response = await fetch(`${SATELLITE_CITY_VECTOR_URL}/tile/${key}.pbf`);
+    if (response.status === 404 || response.status === 204) return [];
+    if (!response.ok) throw new Error(`City tile returned HTTP ${response.status}`);
+    const tile = new VectorTile(new PbfReader(await response.arrayBuffer()));
+    const places = [];
+    const sources = [z < 10 ? 'City small scale' : 'City large scale'];
+    if (z >= 10) sources.push('Military/label');
+    if (z >= 11) sources.push('Neighborhood');
+    for (const source of sources) {
+      const layer = tile.layers[source];
+      if (!layer) continue;
+      for (let i = 0; i < layer.length; i++) {
+        const feature = layer.feature(i);
+        if (feature.type !== 1) continue;
+        const { properties } = feature;
+        const name = String(properties._name_global || properties._name || '').trim();
+        if (!name) continue;
+        // Esri includes a buffer around each tile. Draw each point only in
+        // its owning tile so labels aren't repeated across tile seams.
+        const point = feature.loadGeometry()[0]?.[0];
+        if (!point || point.x < 0 || point.y < 0 || point.x >= layer.extent || point.y >= layer.extent) continue;
+        const geometry = feature.toGeoJSON(x, y, z).geometry;
+        if (geometry.type !== 'Point') continue;
+        const [lon, lat] = geometry.coordinates;
+        const city = source.startsWith('City ');
+        const major = city && Number(properties._label_class) <= 2;
+        places.push({ name, lat, lon, city, major });
+      }
+    }
+    return places;
+  })();
+  satelliteCityTileCache.set(key, pending);
+  pending.catch(() => {
+    if (satelliteCityTileCache.get(key) === pending) satelliteCityTileCache.delete(key);
+  });
+  if (satelliteCityTileCache.size > 180) satelliteCityTileCache.delete(satelliteCityTileCache.keys().next().value);
+  return pending;
+}
+
+function isSatelliteCitiesEnabled() {
+  return document.getElementById('basemapSelect')?.value === 'satellite' &&
+    !!document.getElementById('toggleCityNames')?.checked;
+}
+
+async function refreshSatelliteCityLabels() {
+  const request = ++satelliteCityRequest;
+  if (!isSatelliteCitiesEnabled()) return;
+  const { map, referenceOverlays } = state;
+  const styled = referenceOverlays.styledCityNames;
+  const fallback = referenceOverlays.cityNames;
+  const bounds = map.getBounds();
+  // The vector service uses 512-pixel tiles; Leaflet's zooms use 256 pixels.
+  // Keep locality labels available at street zooms by reusing the z12 data.
+  const z = Math.max(0, Math.min(12, Math.floor(map.getZoom()) - 1));
+  const count = 2 ** z;
+  const tileX = lon => Math.floor((lon + 180) / 360 * count);
+  const minY = addressTileY(bounds.getNorth(), z);
+  const maxY = addressTileY(bounds.getSouth(), z);
+  const requests = [];
+  for (let x = tileX(bounds.getWest()); x <= tileX(bounds.getEast()); x++) {
+    const wrappedX = ((x % count) + count) % count;
+    for (let y = minY; y <= maxY; y++) {
+      requests.push(loadSatelliteCityTile(z, wrappedX, y).then(places => ({ places, shift: 360 * (x - wrappedX) / count })));
+    }
+  }
+  try {
+    const tiles = await Promise.all(requests);
+    if (request !== satelliteCityRequest || !isSatelliteCitiesEnabled()) return;
+    styled.clearLayers();
+    for (const { places, shift } of tiles) {
+      for (const place of places) {
+        const position = [place.lat, place.lon + shift];
+        if (!bounds.contains(position)) continue;
+        const className = place.major ? ' scope-satellite-city-major' : place.city ? '' : ' scope-satellite-city-local';
+        const icon = L.divIcon({
+          className: 'scope-satellite-city-anchor',
+          iconSize: [0, 0],
+          iconAnchor: [0, 0],
+          html: `<span class="scope-satellite-city-label${className}">${escapeHtml(place.name)}</span>`
+        });
+        L.marker(position, { pane: 'satelliteCityNamesPane', interactive: false, keyboard: false, icon }).addTo(styled);
+      }
+    }
+    if (!map.hasLayer(styled)) styled.addTo(map);
+    if (map.hasLayer(fallback)) map.removeLayer(fallback);
+  } catch (error) {
+    if (request !== satelliteCityRequest || !isSatelliteCitiesEnabled()) return;
+    map.removeLayer(styled);
+    if (!map.hasLayer(fallback)) fallback.addTo(map);
+    console.warn('Using standard satellite city labels:', error);
+  }
+}
+
 function syncSatelliteReferenceOverlays() {
   if (!state.map) return;
   const isSatellite = document.getElementById('basemapSelect')?.value === 'satellite';
-  const controls = [
-    ['majorRoads', 'toggleMajorRoads'],
-    ['cityNames', 'toggleCityNames']
-  ];
-  controls.forEach(([name, id]) => {
-    const input = document.getElementById(id);
-    const layer = state.referenceOverlays[name];
-    if (input) input.disabled = !isSatellite;
-    const shouldShow = !!isSatellite && !!input?.checked;
-    if (layer) {
-      if (shouldShow && !state.map.hasLayer(layer)) layer.addTo(state.map);
-      else if (!shouldShow && state.map.hasLayer(layer)) state.map.removeLayer(layer);
-    }
-    updateReferenceOverlayToggleStyle(id, shouldShow);
-  });
+  const roadsToggle = document.getElementById('toggleMajorRoads');
+  const citiesToggle = document.getElementById('toggleCityNames');
+  if (roadsToggle) roadsToggle.disabled = !isSatellite;
+  if (citiesToggle) citiesToggle.disabled = !isSatellite;
+  const roadsEnabled = isSatellite && !!roadsToggle?.checked;
+  const citiesEnabled = isSatelliteCitiesEnabled();
+  const { majorRoads, cityNames, styledCityNames } = state.referenceOverlays;
+  if (roadsEnabled && !state.map.hasLayer(majorRoads)) majorRoads.addTo(state.map);
+  if (!roadsEnabled) state.map.removeLayer(majorRoads);
+  if (!citiesEnabled) {
+    state.map.removeLayer(cityNames);
+    state.map.removeLayer(styledCityNames);
+    styledCityNames.clearLayers();
+  }
+  refreshSatelliteCityLabels();
+  updateReferenceOverlayToggleStyle('toggleMajorRoads', roadsEnabled);
+  updateReferenceOverlayToggleStyle('toggleCityNames', citiesEnabled);
 }
 
 function initMap() {
@@ -7760,6 +7866,9 @@ function initMap() {
       attribution: 'Cities and places &copy; Esri, HERE, Garmin, USGS, NGA, EPA, USDA, NPS'
     }
   );
+  state.referenceOverlays.styledCityNames = L.layerGroup();
+  state.referenceOverlays.styledCityNames.getAttribution = () => SATELLITE_CITY_ATTRIBUTION;
+  state.map.on('moveend', refreshSatelliteCityLabels);
 
   L.control.scale({ imperial: true, metric: true }).addTo(state.map);
   const legend = L.control({ position: 'bottomright' });

@@ -8,6 +8,11 @@
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.css">
   <link rel="stylesheet" href="https://unpkg.com/leaflet.markercluster@1.5.3/dist/MarkerCluster.Default.css">
   <link rel="stylesheet" href="css/style.css?v=google-street-view-2">
+  <style>
+    .scope-satellite-city-label{position:absolute;left:0;top:0;transform:translate(-50%,-50%);width:max-content;max-width:155px;text-align:center;text-wrap:balance;color:#fff;font:650 15px/1.06 Arial,sans-serif;paint-order:stroke fill;-webkit-text-stroke:2.6px #000;text-shadow:0 1px 2px #000;pointer-events:none}
+    .scope-satellite-city-major{font-size:17px;font-weight:750}
+    .scope-satellite-city-local{font-size:14px;font-weight:600}
+  </style>
 
   <!-- Critical login layout is kept inline so the gate remains correctly sized
        and centered even if the external stylesheet is delayed or cached. -->
@@ -675,7 +680,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=satellite-all-cities-1';
+      script.src = 'app-v2_10_19.js?v=satellite-city-label-style-2';
       script.async = false;
       document.body.appendChild(script);
     };
