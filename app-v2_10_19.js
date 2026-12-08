@@ -7753,11 +7753,10 @@ function initMap() {
   state.referenceOverlays.cityNames = L.tileLayer(
     'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places_Alternate/MapServer/tile/{z}/{y}/{x}',
     {
-      pane: 'overlayPane',
+      pane: 'satelliteCityNamesPane',
       minZoom: 3,
       maxZoom: 20,
       maxNativeZoom: 19,
-      opacity: 1,
       attribution: 'Place names &copy; Esri, HERE, Garmin, USGS, EPA, NPS'
     }
   );
