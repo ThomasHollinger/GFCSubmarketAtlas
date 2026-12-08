@@ -7654,165 +7654,6 @@ function setReferenceOverlay(name, enabled) {
   updateReferenceOverlayToggleStyle(name === 'floodZones' ? 'toggleFloodZones' : 'toggleContours', enabled);
 }
 
-let satelliteReferenceRefreshTimer = null;
-let satelliteReferenceRequestId = 0;
-let satelliteReferenceLastQueryKey = '';
-
-function satelliteReferenceIsOn(name) {
-  return !!document.getElementById(name === 'majorRoads' ? 'toggleMajorRoads' : 'toggleCityNames')?.checked;
-}
-
-function satelliteReferenceQuery(bounds, wantRoads, wantCities) {
-  const south = Math.max(-85, bounds.getSouth());
-  const west = Math.max(-180, bounds.getWest());
-  const north = Math.min(85, bounds.getNorth());
-  const east = Math.min(180, bounds.getEast());
-  const box = `${south.toFixed(5)},${west.toFixed(5)},${north.toFixed(5)},${east.toFixed(5)}`;
-  const clauses = [];
-  if (wantRoads) {
-    clauses.push(`way["highway"~"^(motorway|trunk|primary|secondary|tertiary|motorway_link|trunk_link|primary_link|secondary_link)$"](${box});`);
-  }
-  if (wantCities) {
-    clauses.push(`node["place"~"^(city|town|village)$"]["name"](${box});`);
-  }
-  return `[out:json][timeout:25];(${clauses.join('')});out body geom;`;
-}
-
-function satelliteRoadPriority(tags = {}) {
-  const road = String(tags.highway || '');
-  return ({ motorway: 5, trunk: 4, primary: 3, secondary: 2, tertiary: 1,
-    motorway_link: 5, trunk_link: 4, primary_link: 3, secondary_link: 2 }[road] || 0);
-}
-
-function satelliteRoadStyle(tags = {}, casing = false) {
-  const priority = satelliteRoadPriority(tags);
-  const zoom = state.map?.getZoom?.() || 8;
-  const base = priority >= 5 ? 4.8 : priority === 4 ? 4.2 : priority === 3 ? 3.5 : priority === 2 ? 2.8 : 2.2;
-  const scale = zoom < 9 ? 0.8 : zoom < 12 ? 1 : 1.12;
-  return {
-    color: casing ? '#211d18' : '#f2cf76',
-    weight: base * scale + (casing ? 2.2 : 0),
-    opacity: casing ? 0.94 : 0.98,
-    lineCap: 'round',
-    lineJoin: 'round',
-    interactive: false,
-    smoothFactor: 1.2
-  };
-}
-
-function roadShieldKind(ref, tags = {}) {
-  const value = String(ref || '').trim().toUpperCase();
-  if (/^(I|INTERSTATE)\s*[- ]?\d/.test(value) || /^(I|INTERSTATE)\s*[- ]?\d/.test(String(tags.network || '').toUpperCase())) return 'interstate';
-  if (/^(US|U\.S\.|U S)\s*[- ]?\d/.test(value) || /us:/.test(String(tags.network || '').toLowerCase())) return 'us-route';
-  if (/^(SR|CR|FL|AL|STATE|COUNTY)\s*[- ]?\d/.test(value) || /^(US-|FL:|AL:)/.test(String(tags.network || '').toUpperCase())) return 'state-route';
-  return 'route';
-}
-
-function roadShieldIcon(ref, tags = {}) {
-  const value = String(ref || '').trim().split(';')[0].trim();
-  if (!value) return null;
-  const kind = roadShieldKind(value, tags);
-  const display = value.replace(/^INTERSTATE\s*/i, 'I-').replace(/^U\.S\.\s*/i, 'US ').slice(0, 9);
-  return L.divIcon({
-    className: '',
-    html: `<span class="atlas-road-shield atlas-road-shield-${kind}">${escapeHtml(display)}</span>`,
-    iconSize: [40, 28],
-    iconAnchor: [20, 14]
-  });
-}
-
-function roadShieldPosition(points) {
-  if (!Array.isArray(points) || points.length < 2) return null;
-  return points[Math.floor((points.length - 1) / 2)];
-}
-
-function placeLabelIcon(name, place) {
-  const importance = place === 'city' ? 'city' : (place === 'town' ? 'town' : 'village');
-  return L.divIcon({
-    className: '',
-    html: `<span class="atlas-place-label atlas-place-label-${importance}">${escapeHtml(name)}</span>`,
-    iconSize: [1, 1],
-    iconAnchor: [0, 0]
-  });
-}
-
-function satelliteReferenceQueryKey(bounds, wantRoads, wantCities) {
-  const z = state.map?.getZoom?.() || 0;
-  const round = value => Number(value).toFixed(2);
-  return [z, round(bounds.getSouth()), round(bounds.getWest()), round(bounds.getNorth()), round(bounds.getEast()), +wantRoads, +wantCities].join('|');
-}
-
-function scheduleSatelliteReferenceRefresh(delay = 250) {
-  window.clearTimeout(satelliteReferenceRefreshTimer);
-  satelliteReferenceRefreshTimer = window.setTimeout(refreshSatelliteReferenceOverlays, delay);
-}
-
-async function refreshSatelliteReferenceOverlays() {
-  if (!state.map) return;
-  const isSatellite = document.getElementById('basemapSelect')?.value === 'satellite';
-  const wantRoads = isSatellite && satelliteReferenceIsOn('majorRoads');
-  const wantCities = isSatellite && satelliteReferenceIsOn('cityNames');
-  const roadsLayer = state.referenceOverlays.majorRoads;
-  const citiesLayer = state.referenceOverlays.cityNames;
-  if (!wantRoads && roadsLayer?.clearLayers) roadsLayer.clearLayers();
-  if (!wantCities && citiesLayer?.clearLayers) citiesLayer.clearLayers();
-  if (!wantRoads && !wantCities) return;
-  if (state.map.getZoom() < 7) return;
-
-  const bounds = state.map.getBounds().pad(0.06);
-  const key = satelliteReferenceQueryKey(bounds, wantRoads, wantCities);
-  if (key === satelliteReferenceLastQueryKey) return;
-  satelliteReferenceLastQueryKey = key;
-  const requestId = ++satelliteReferenceRequestId;
-  try {
-    const response = await fetchOverpass(satelliteReferenceQuery(bounds, wantRoads, wantCities));
-    if (requestId !== satelliteReferenceRequestId || !state.map) return;
-    if (wantRoads) {
-      roadsLayer.clearLayers();
-      const ways = (response.elements || [])
-        .filter(el => el.type === 'way' && Array.isArray(el.geometry) && el.geometry.length > 1)
-        .sort((a, b) => satelliteRoadPriority(a.tags) - satelliteRoadPriority(b.tags));
-      const shieldSeen = new Set();
-      let shieldCount = 0;
-      ways.forEach(way => {
-        const latlngs = way.geometry.map(pt => [pt.lat, pt.lon]);
-        L.polyline(latlngs, satelliteRoadStyle(way.tags, true)).addTo(roadsLayer);
-        L.polyline(latlngs, satelliteRoadStyle(way.tags, false)).addTo(roadsLayer);
-        const ref = String(way.tags?.ref || '').trim();
-        const position = roadShieldPosition(latlngs);
-        const key = ref && position ? `${ref.toLowerCase()}|${position[0].toFixed(2)}|${position[1].toFixed(2)}` : '';
-        if (!ref || !position || !key || shieldSeen.has(key) || shieldCount >= 90) return;
-        const icon = roadShieldIcon(ref, way.tags);
-        if (!icon) return;
-        shieldSeen.add(key);
-        shieldCount++;
-        L.marker(position, { icon, interactive: false, keyboard: false, zIndexOffset: 500 }).addTo(roadsLayer);
-      });
-    }
-    if (wantCities) {
-      citiesLayer.clearLayers();
-      const seenPlaces = new Set();
-      (response.elements || []).forEach(el => {
-        if (el.type !== 'node' || !Number.isFinite(Number(el.lat)) || !Number.isFinite(Number(el.lon))) return;
-        const name = String(el.tags?.name || '').trim();
-        const place = String(el.tags?.place || '');
-        if (!name || seenPlaces.has(`${name.toLowerCase()}|${Number(el.lat).toFixed(3)}|${Number(el.lon).toFixed(3)}`)) return;
-        seenPlaces.add(`${name.toLowerCase()}|${Number(el.lat).toFixed(3)}|${Number(el.lon).toFixed(3)}`);
-        L.marker([Number(el.lat), Number(el.lon)], {
-          icon: placeLabelIcon(name, place),
-          interactive: false,
-          keyboard: false,
-          zIndexOffset: 700
-        }).addTo(citiesLayer);
-      });
-    }
-  } catch (err) {
-    if (requestId !== satelliteReferenceRequestId) return;
-    satelliteReferenceLastQueryKey = '';
-    console.warn('Satellite road/city overlay request failed:', err);
-  }
-}
-
 function syncSatelliteReferenceOverlays() {
   if (!state.map) return;
   const isSatellite = document.getElementById('basemapSelect')?.value === 'satellite';
@@ -7824,7 +7665,6 @@ function syncSatelliteReferenceOverlays() {
     const input = document.getElementById(id);
     const layer = state.referenceOverlays[name];
     if (input) input.disabled = !isSatellite;
-    input?.closest('.satellite-reference-toggle')?.classList.toggle('satellite-reference-hidden', !isSatellite);
     const shouldShow = !!isSatellite && !!input?.checked;
     if (layer) {
       if (shouldShow && !state.map.hasLayer(layer)) layer.addTo(state.map);
@@ -7832,7 +7672,6 @@ function syncSatelliteReferenceOverlays() {
     }
     updateReferenceOverlayToggleStyle(id, shouldShow);
   });
-  scheduleSatelliteReferenceRefresh();
 }
 
 function initMap() {
@@ -7901,10 +7740,26 @@ function initMap() {
     }
   );
 
-  state.referenceOverlays.majorRoads = L.layerGroup();
-  state.referenceOverlays.majorRoads.getAttribution = () => '<a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>';
-  state.referenceOverlays.cityNames = L.layerGroup();
-  state.referenceOverlays.cityNames.getAttribution = () => '<a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>';
+  state.referenceOverlays.majorRoads = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}',
+    {
+      pane: 'satelliteRoadsPane',
+      minZoom: 3,
+      maxZoom: 20,
+      maxNativeZoom: 19,
+      attribution: 'Roads &copy; Esri, HERE, Garmin, USGS, EPA, NPS'
+    }
+  );
+  state.referenceOverlays.cityNames = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places_Alternate/MapServer/tile/{z}/{y}/{x}',
+    {
+      pane: 'satelliteCityNamesPane',
+      minZoom: 3,
+      maxZoom: 20,
+      maxNativeZoom: 19,
+      attribution: 'Place names &copy; Esri, HERE, Garmin, USGS, EPA, NPS'
+    }
+  );
 
   L.control.scale({ imperial: true, metric: true }).addTo(state.map);
   const legend = L.control({ position: 'bottomright' });
@@ -9327,14 +9182,7 @@ function bindUI() {
     Object.values(state.basemaps).forEach(l => state.map.removeLayer(l));
     state.basemaps[e.target.value].addTo(state.map);
     state.basemaps[e.target.value].bringToBack();
-    if (e.target.value !== 'satellite') {
-      satelliteReferenceRequestId++;
-      satelliteReferenceLastQueryKey = '';
-    }
     syncSatelliteReferenceOverlays();
-  });
-  state.map.on('moveend zoomend', () => {
-    if (document.getElementById('basemapSelect')?.value === 'satellite') scheduleSatelliteReferenceRefresh();
   });
   document.getElementById('toggleFloodZones')?.addEventListener('change', e => {
     setReferenceOverlay('floodZones', e.target.checked);
