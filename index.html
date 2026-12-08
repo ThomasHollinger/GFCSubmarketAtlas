@@ -171,6 +171,19 @@
     .parcel-subfilters .check:has(input:disabled){opacity:.55}
     .parcel-dimension-label{background:transparent!important;border:0!important;pointer-events:none!important}
     .parcel-dimension-label-inner{position:absolute;left:0;top:0;padding:2px 4px;border:1px solid rgba(23,56,95,.28);border-radius:4px;background:rgba(255,255,255,.88);box-shadow:0 1px 3px rgba(15,23,42,.18);color:#17385f;font:900 10px/1 Arial,sans-serif;white-space:nowrap;transform-origin:center;pointer-events:none}
+
+    .map-overlay-toggle.satellite-reference-toggle{font-weight:800;letter-spacing:.01em}
+    .map-overlay-toggle.satellite-reference-toggle.satellite-reference-hidden{display:none}
+    .map-overlay-toggle.satellite-reference-toggle.is-active{background:#fff8e7;border-color:#d3a742;color:#172033}
+    .atlas-place-label{display:inline-block;white-space:nowrap;color:#fff;font-family:Arial,sans-serif;font-size:13px;font-weight:700;line-height:1.1;letter-spacing:.01em;-webkit-text-stroke:.45px #171717;text-shadow:-1px -1px 1px #171717,1px -1px 1px #171717,-1px 1px 1px #171717,1px 1px 1px #171717,0 0 3px #171717;pointer-events:none}
+    .atlas-place-label-city{font-size:15px;font-weight:800}
+    .atlas-place-label-town{font-size:13px;font-weight:750}
+    .atlas-place-label-village{font-size:11px;font-weight:700;opacity:.96}
+    .atlas-road-shield{display:inline-flex;align-items:center;justify-content:center;min-width:25px;height:20px;padding:0 5px;background:#fff;color:#1b1b1b;border:1.5px solid #4e4e4e;border-radius:7px;box-shadow:0 1px 2px rgba(0,0,0,.5);font:800 10px/1 Arial,sans-serif;white-space:nowrap;text-shadow:none}
+    .atlas-road-shield-interstate{height:24px;min-width:23px;padding:3px 4px 1px;border:1px solid #fff;border-radius:9px 9px 8px 8px;background:linear-gradient(to bottom,#c93135 0 27%,#244f9a 28% 100%);color:#fff;font-size:9px;clip-path:polygon(0 8%,100% 8%,100% 72%,50% 100%,0 72%)}
+    .atlas-road-shield-us-route{height:21px;border-radius:8px 8px 10px 10px;background:#fff;color:#17213d;border:1.5px solid #59657a}
+    .atlas-road-shield-state-route{height:22px;border-radius:3px 3px 9px 9px;background:#f7f3e9;color:#28374a;border:1.5px solid #505b67;clip-path:polygon(0 0,100% 0,100% 68%,50% 100%,0 68%)}
+    .atlas-road-shield-route{background:#fff;color:#252525}
   </style>
 
 <style>
@@ -674,7 +687,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=satellite-roads-cities-separate-1';
+      script.src = 'app-v2_10_19.js?v=satellite-google-style-vectors-1';
       script.async = false;
       document.body.appendChild(script);
     };
