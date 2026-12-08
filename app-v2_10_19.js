@@ -7654,46 +7654,6 @@ function setReferenceOverlay(name, enabled) {
   updateReferenceOverlayToggleStyle(name === 'floodZones' ? 'toggleFloodZones' : 'toggleContours', enabled);
 }
 
-const SATELLITE_CITY_LABELS = [{"name":"Baker","state":"FL","lat":30.76527,"lon":-86.64801,"recordCount":8},{"name":"Bay Minette","state":"AL","lat":30.87713,"lon":-87.78102,"recordCount":8},{"name":"Cantonment","state":"FL","lat":30.63376,"lon":-87.33778,"recordCount":24},{"name":"Chipley","state":"FL","lat":30.5535,"lon":-85.55251,"recordCount":20},{"name":"Crestview","state":"FL","lat":30.79275,"lon":-86.55032,"recordCount":49},{"name":"Daphne","state":"AL","lat":30.63078,"lon":-87.84687,"recordCount":34},{"name":"Defuniak Springs","state":"FL","lat":30.74476,"lon":-86.13038,"recordCount":21},{"name":"Destin","state":"FL","lat":30.39447,"lon":-86.46392,"recordCount":5},{"name":"Elberta","state":"AL","lat":30.42008,"lon":-87.55421,"recordCount":13},{"name":"Fairhope","state":"AL","lat":30.49923,"lon":-87.85328,"recordCount":30},{"name":"Foley","state":"AL","lat":30.37352,"lon":-87.701,"recordCount":37},{"name":"Fort Walton Beach","state":"FL","lat":30.43142,"lon":-86.63686,"recordCount":5},{"name":"Freeport","state":"FL","lat":30.49274,"lon":-86.13161,"recordCount":49},{"name":"Grand Bay","state":"AL","lat":30.57221,"lon":-88.3316,"recordCount":2},{"name":"Gulf Breeze","state":"FL","lat":30.40198,"lon":-86.98305,"recordCount":10},{"name":"Gulf Shores","state":"AL","lat":30.30712,"lon":-87.68835,"recordCount":15},{"name":"Holt","state":"FL","lat":30.69858,"lon":-86.77423,"recordCount":1},{"name":"Inlet Beach","state":"FL","lat":30.28724,"lon":-86.02786,"recordCount":29},{"name":"Jay","state":"FL","lat":30.81497,"lon":-87.1564,"recordCount":9},{"name":"Laurel Hill","state":"FL","lat":30.86805,"lon":-86.52617,"recordCount":3},{"name":"Lillian","state":"AL","lat":30.41476,"lon":-87.47861,"recordCount":1},{"name":"Loxley","state":"AL","lat":30.62202,"lon":-87.75262,"recordCount":9},{"name":"Lynn Haven","state":"FL","lat":30.23425,"lon":-85.60398,"recordCount":2},{"name":"Magnolia Springs","state":"AL","lat":30.40505,"lon":-87.77296,"recordCount":1},{"name":"Mary Esther","state":"FL","lat":30.40953,"lon":-86.79342,"recordCount":1},{"name":"Mexico Beach","state":"FL","lat":29.96156,"lon":-85.44458,"recordCount":1},{"name":"Milton","state":"FL","lat":30.63049,"lon":-87.08618,"recordCount":66},{"name":"Miramar Beach","state":"FL","lat":30.3924,"lon":-86.34492,"recordCount":4},{"name":"Mobile","state":"AL","lat":30.65092,"lon":-88.22183,"recordCount":43},{"name":"Molino","state":"FL","lat":30.77791,"lon":-87.33249,"recordCount":2},{"name":"Navarre","state":"FL","lat":30.41045,"lon":-86.90374,"recordCount":11},{"name":"Niceville","state":"FL","lat":30.49997,"lon":-86.4374,"recordCount":9},{"name":"Orange Beach","state":"AL","lat":30.28985,"lon":-87.57134,"recordCount":5},{"name":"Panama City","state":"FL","lat":30.20624,"lon":-85.63286,"recordCount":71},{"name":"Panama City Beach","state":"FL","lat":30.25589,"lon":-85.85609,"recordCount":28},{"name":"Pensacola","state":"FL","lat":30.45159,"lon":-87.33065,"recordCount":61},{"name":"Ponce De Leon","state":"FL","lat":30.42947,"lon":-86.04239,"recordCount":2},{"name":"Port Saint Joe","state":"FL","lat":29.86237,"lon":-85.32372,"recordCount":20},{"name":"Robertsdale","state":"AL","lat":30.55328,"lon":-87.69125,"recordCount":13},{"name":"Santa Rosa Beach","state":"FL","lat":30.384,"lon":-86.22551,"recordCount":52},{"name":"Saraland","state":"AL","lat":30.86432,"lon":-88.12094,"recordCount":5},{"name":"Semmes","state":"AL","lat":30.73178,"lon":-88.23993,"recordCount":5},{"name":"Shalimar","state":"FL","lat":30.46914,"lon":-86.58199,"recordCount":1},{"name":"Silverhill","state":"AL","lat":30.5478,"lon":-87.76758,"recordCount":6},{"name":"Stapleton","state":"AL","lat":30.72813,"lon":-87.76013,"recordCount":4},{"name":"Summerdale","state":"AL","lat":30.48765,"lon":-87.7007,"recordCount":14},{"name":"Theodore","state":"AL","lat":30.57496,"lon":-88.24184,"recordCount":8},{"name":"Valparaiso","state":"FL","lat":30.51236,"lon":-86.50636,"recordCount":1},{"name":"Wewahitchka","state":"FL","lat":30.11363,"lon":-85.19476,"recordCount":3},{"name":"Wilmer","state":"AL","lat":30.83305,"lon":-88.34865,"recordCount":1},{"name":"Youngstown","state":"FL","lat":30.31185,"lon":-85.5129,"recordCount":1}];
-
-function satelliteCityNamesIcon(name) {
-  return L.divIcon({
-    className: '',
-    html: `<span class="satellite-place-label satellite-place-label-city">${escapeHtml(name)}</span>`,
-    iconSize: [1, 1],
-    iconAnchor: [0, 0]
-  });
-}
-
-function refreshSatelliteCityLabels() {
-  const map = state.map;
-  const layer = state.referenceOverlays.cityNames;
-  if (!map || !layer) return;
-  const enabled = document.getElementById('basemapSelect')?.value === 'satellite' &&
-    !!document.getElementById('toggleCityNames')?.checked;
-  if (!enabled) {
-    layer.clearLayers();
-    return;
-  }
-  layer.clearLayers();
-  const bounds = map.getBounds().pad(0.08);
-  const zoom = map.getZoom();
-  SATELLITE_CITY_LABELS.forEach(place => {
-    if (!bounds.contains([place.lat, place.lon])) return;
-    // At regional zoom show only larger cities (many records); progressively
-    // add more local places as the user zooms in.
-    if (zoom < 7 && place.recordCount < 15) return;
-    if (zoom < 8 && place.recordCount < 5) return;
-    L.marker([place.lat, place.lon], {
-      pane: 'markerPane',
-      icon: satelliteCityNamesIcon(place.name),
-      interactive: false,
-      keyboard: false,
-      zIndexOffset: 700
-    }).addTo(layer);
-  });
-}
-
 function syncSatelliteReferenceOverlays() {
   if (!state.map) return;
   const isSatellite = document.getElementById('basemapSelect')?.value === 'satellite';
@@ -7712,7 +7672,6 @@ function syncSatelliteReferenceOverlays() {
     }
     updateReferenceOverlayToggleStyle(id, shouldShow);
   });
-  refreshSatelliteCityLabels();
 }
 
 function initMap() {
@@ -7791,8 +7750,16 @@ function initMap() {
       attribution: 'Roads &copy; Esri, HERE, Garmin, USGS, EPA, NPS'
     }
   );
-  state.referenceOverlays.cityNames = L.layerGroup();
-  state.referenceOverlays.cityNames.getAttribution = () => '<a href="https://www.openstreetmap.org/copyright" target="_blank">&copy; OpenStreetMap contributors</a>';
+  state.referenceOverlays.cityNames = L.tileLayer(
+    'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+    {
+      pane: 'satelliteCityNamesPane',
+      minZoom: 3,
+      maxZoom: 20,
+      maxNativeZoom: 19,
+      attribution: 'Cities and places &copy; Esri, HERE, Garmin, USGS, NGA, EPA, USDA, NPS'
+    }
+  );
 
   L.control.scale({ imperial: true, metric: true }).addTo(state.map);
   const legend = L.control({ position: 'bottomright' });
@@ -7802,11 +7769,6 @@ function initMap() {
     return d;
   };
   state.legend = legend;
-  state.map.on('moveend zoomend', () => {
-    if (document.getElementById('basemapSelect')?.value === 'satellite' && document.getElementById('toggleCityNames')?.checked) {
-      refreshSatelliteCityLabels();
-    }
-  });
 }
 
 async function loadData() {
