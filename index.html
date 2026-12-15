@@ -177,6 +177,7 @@
     .home-size-details{margin:-3px 0 8px 26px;padding:3px 4px 7px 10px;border-left:2px solid #dbe7f3;font-size:12px;color:#475569}
     .home-size-details label{display:flex;align-items:center;gap:5px;margin:7px 0}
     .legend .home-size-legend-swatch{border-radius:50%}
+    .legend.home-viewer-legend{zoom:1.5}
     .home-size-popup-actions{margin-top:9px}
     .parcel-dimension-label{background:transparent!important;border:0!important;pointer-events:none!important}
     .parcel-dimension-label-inner{position:absolute;left:0;top:0;padding:2px 4px;border:1px solid rgba(23,56,95,.28);border-radius:4px;background:rgba(255,255,255,.88);box-shadow:0 1px 3px rgba(15,23,42,.18);color:#17385f;font:900 10px/1 Arial,sans-serif;white-space:nowrap;transform-origin:center;pointer-events:none}
@@ -692,7 +693,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=home-viewer-1';
+      script.src = 'app-v2_10_19.js?v=home-viewer-legend-2';
       script.onerror = () => {
         document.getElementById('statusText').textContent = 'Could not load the SCOPE map. Refresh to try again.';
       };

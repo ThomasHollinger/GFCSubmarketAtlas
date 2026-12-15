@@ -7591,12 +7591,13 @@ function updateLegend() {
     return;
   }
 
-  const position = theme === 'home-size' ? 'bottomleft' : 'bottomright';
-  if (state.legend.getPosition() !== position) state.legend.setPosition(position);
   // Re-add the legend when switching from Clear View to any themed view.
   if (state.legend._map !== state.map) state.legend.addTo(state.map);
   const el = state.legend.getContainer();
-  if (el) el.innerHTML = legendHtml();
+  if (el) {
+    el.classList.toggle('home-viewer-legend', theme === 'home-size');
+    el.innerHTML = legendHtml();
+  }
 }
 
 function setMapTheme(theme, options = {}) {
