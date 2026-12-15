@@ -9460,12 +9460,16 @@ function bindUI() {
     const status = document.getElementById('homeSizeStatus');
     if (!details || !mobile || !status) return false;
     const rangeInputs = key => Array.from(details.querySelectorAll(`[data-home-${key}]`), input => ({
-      input, min: Number(input.dataset[key === 'year' ? 'homeYear' : 'homeSqft'])
+      input, min: Number(input.dataset[key === 'year' ? 'homeYear' : 'homeSqft']),
+      max: Number(input.dataset.homeRangeMax ?? Infinity)
     })).sort((a, b) => b.min - a.min);
     const years = rangeInputs('year');
     const sizes = rangeInputs('sqft');
-    const inCheckedRange = (value, ranges) =>
-      !ranges.length || ranges.find(range => value >= range.min)?.input.checked === true;
+    function inCheckedRange(value, ranges) {
+      if (!ranges.length) return true;
+      const range = ranges.find(range => value >= range.min);
+      return range?.input.checked === true && value <= range.max;
+    }
     map.createPane('scopeHomeSizePane').style.zIndex = 425;
     const renderer = L.canvas({ pane: 'scopeHomeSizePane' });
     const circles = L.layerGroup();
