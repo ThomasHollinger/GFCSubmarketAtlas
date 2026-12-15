@@ -7502,9 +7502,29 @@ function styleFeature(feature) {
   };
 }
 
+let homeSizeReady = false;
+
 function activeMapTheme() {
   // Home Size temporarily overrides the base theme, without resetting other layers.
-  return document.getElementById('toggleHomeSize')?.checked ? 'home-size' : state.mapTheme;
+  return homeSizeReady && document.getElementById('toggleHomeSize')?.checked ? 'home-size' : state.mapTheme;
+}
+
+function initializeOptionalHomeSize() {
+  const toggle = document.getElementById('toggleHomeSize');
+  if (!toggle) return;
+  try {
+    if (typeof window.scopeHomeSizeLegendHtml === 'function') {
+      homeSizeReady = window.initializeScopeHomeSize?.(state.map) === true;
+    }
+  } catch (error) {
+    console.warn('Home Size could not start; continuing without it.', error);
+  }
+  if (homeSizeReady) return;
+  toggle.checked = false;
+  toggle.disabled = true;
+  toggle.title = 'Home Size could not load. Refresh to try again.';
+  const option = document.querySelector('#mapThemeSelect option[value="home-size"]');
+  if (option) option.disabled = true;
 }
 
 function isClearMapTheme(theme = activeMapTheme()) {
@@ -8896,7 +8916,7 @@ function bindUI() {
     if (e.target.checked && !isClearMapTheme()) state.submarketLayer.addTo(state.map);
     else state.map.removeLayer(state.submarketLayer);
   });
-  document.getElementById('toggleHomeSize').addEventListener('change', applyMapTheme);
+  document.getElementById('toggleHomeSize')?.addEventListener('change', applyMapTheme);
   document.getElementById('toggleAddresses')?.addEventListener('change', e => {
     setAddressesEnabled(e.target.checked);
   });
@@ -9304,6 +9324,10 @@ function bindUI() {
     const theme = e.target.value;
     const homeSize = document.getElementById('toggleHomeSize');
     if (theme === 'home-size') {
+      if (!homeSizeReady || !homeSize) {
+        e.target.value = state.mapTheme;
+        return;
+      }
       homeSize.checked = true;
       homeSize.dispatchEvent(new Event('change'));
       return;
@@ -9311,7 +9335,7 @@ function bindUI() {
     if (document.getElementById('toggleDemographics')) document.getElementById('toggleDemographics').checked = ['income','population'].includes(theme);
     if (state.parcelsEnabled) state.parcelReturnTheme = theme;
     state.returnTheme = theme;
-    if (homeSize.checked) {
+    if (homeSize?.checked) {
       state.mapTheme = theme;
       homeSize.checked = false;
       homeSize.dispatchEvent(new Event('change'));
@@ -9336,8 +9360,8 @@ function bindUI() {
 
 initMap();
 bindUI();
-window.initializeScopeHomeSize?.(state.map);
-if (document.getElementById('toggleHomeSize').checked) applyMapTheme();
+initializeOptionalHomeSize();
+if (activeMapTheme() === 'home-size') applyMapTheme();
 loadData()
   .then(() => {
     // Load school data in the background so sidebar ratings are available
