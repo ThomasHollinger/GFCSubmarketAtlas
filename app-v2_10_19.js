@@ -9306,6 +9306,7 @@ function bindUI() {
 
 initMap();
 bindUI();
+window.initializeScopeHomeSize?.(state.map);
 loadData()
   .then(() => {
     // Load school data in the background so sidebar ratings are available
