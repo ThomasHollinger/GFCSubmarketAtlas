@@ -299,7 +299,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
         <select id="mapThemeSelect" class="wide-select">
           <option value="hub">Hub View</option>
           <option value="clear">Clear View</option>
-          <option value="home-size">Home Size View</option>
+          <option value="home-size">Home Viewer</option>
           <option value="outline">Outline View</option>
           <option value="schools">School Score Heat Map</option>
           <option value="retail">Retail Density</option>
@@ -381,7 +381,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
           <div id="builderTierFilterList" class="builder-tier-filter-list"></div>
           <div id="builderFilterCount" class="filter-count">Load Builders</div>
         </div>
-        <label class="check"><input type="checkbox" id="toggleHomeSize" aria-controls="homeSizeDetails"> Home Size</label>
+        <label class="check"><input type="checkbox" id="toggleHomeSize" aria-controls="homeSizeDetails"> Home Viewer</label>
         <div id="homeSizeDetails" class="home-size-details" hidden>
           <strong>Assessor-Reported Living Area</strong>
           <div>Florida • homes built in 2000 or later</div>
@@ -686,14 +686,13 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
   })();
   </script>
   <script src="js/address-tiles-vendor.js"></script>
-  <script src="js/home-size-view.js"></script>
   <!-- app-v2_10_19.js is loaded ONLY after Scope authentication succeeds. -->
   <script>
     globalThis.SCOPE_LOAD_ATLAS = function () {
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=home-size-startup-fix-1';
+      script.src = 'app-v2_10_19.js?v=home-viewer-1';
       script.onerror = () => {
         document.getElementById('statusText').textContent = 'Could not load the SCOPE map. Refresh to try again.';
       };
