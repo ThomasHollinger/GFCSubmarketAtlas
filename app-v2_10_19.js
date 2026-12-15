@@ -9456,8 +9456,16 @@ function bindUI() {
     if (!toggle || !map) return false;
     const details = document.getElementById('homeSizeDetails');
     const mobile = document.getElementById('includeHomeSizeMobile');
+    const mobileOnly = document.getElementById('onlyHomeSizeMobile');
     const status = document.getElementById('homeSizeStatus');
     if (!details || !mobile || !status) return false;
+    const rangeInputs = key => Array.from(details.querySelectorAll(`[data-home-${key}]`), input => ({
+      input, min: Number(input.dataset[key === 'year' ? 'homeYear' : 'homeSqft'])
+    })).sort((a, b) => b.min - a.min);
+    const years = rangeInputs('year');
+    const sizes = rangeInputs('sqft');
+    const inCheckedRange = (value, ranges) =>
+      !ranges.length || ranges.find(range => value >= range.min)?.input.checked === true;
     map.createPane('scopeHomeSizePane').style.zIndex = 425;
     const renderer = L.canvas({ pane: 'scopeHomeSizePane' });
     const circles = L.layerGroup();
@@ -9520,6 +9528,11 @@ function bindUI() {
         status.textContent = toggle.checked ? 'Zoom in to see individual homes.' : '';
         return;
       }
+      if ([years, sizes].some(ranges => ranges.length && !ranges.some(({ input }) => input.checked))) {
+        circles.clearLayers();
+        status.textContent = 'Select at least one year and square-footage range.';
+        return;
+      }
       const controller = new AbortController();
       activeRequest = controller;
       timer = setTimeout(async () => {
@@ -9536,8 +9549,9 @@ function bindUI() {
           for (const result of results) {
             if (result.status !== 'fulfilled') { failed++; continue; }
             for (const row of result.value) {
-              const [lat, lon, sqft, , isMobile] = row;
-              if ((isMobile && !mobile.checked) || !bounds.contains([lat, lon])) continue;
+              const [lat, lon, sqft, year, isMobile] = row;
+              if (mobileOnly?.checked ? !isMobile : isMobile && !mobile.checked) continue;
+              if (!inCheckedRange(year, years) || !inCheckedRange(sqft, sizes) || !bounds.contains([lat, lon])) continue;
               const dot = L.circleMarker([lat, lon], {
                 renderer, radius: map.getZoom() >= 17 ? 5 : 4, bubblingMouseEvents: false,
                 color: '#172033', weight: 0.8, fillColor: colorForSize(sqft), fillOpacity: 0.92
@@ -9565,7 +9579,11 @@ function bindUI() {
       }, 130);
     }
     toggle.addEventListener('change', refresh);
-    mobile.addEventListener('change', refresh);
+    details.addEventListener('change', event => {
+      if (event.target === mobile && mobile.checked && mobileOnly) mobileOnly.checked = false;
+      if (event.target === mobileOnly && mobileOnly.checked) mobile.checked = false;
+      refresh();
+    });
     map.on('moveend', () => { if (toggle.checked) refresh(); });
     refresh();
     return true;
