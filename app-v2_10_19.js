@@ -55,7 +55,7 @@ const state = {
   parcelDimensionsEnabled: true,
   parcelOverviewLayer: null,
   parcelOverviewSourceKey: '',
-  parcelOverviewClickRequestId: 0,
+  parcelOverviewClickController: null,
   parcelCityCache: new Map(),
   parcelsEnabled: false,
   parcelReturnTheme: '',
@@ -6971,7 +6971,7 @@ function hideParcelOverview() {
 async function fetchParcelAtPoint(source, latlng, signal) {
   const params = new URLSearchParams({
     where: '1=1',
-    geometry: `${latlng.lng},${latlng.lat}`,
+    geometry: JSON.stringify({ x: latlng.lng, y: latlng.lat, spatialReference: { wkid: 4326 } }),
     geometryType: 'esriGeometryPoint',
     inSR: '4326',
     spatialRel: 'esriSpatialRelIntersects',
@@ -6979,7 +6979,6 @@ async function fetchParcelAtPoint(source, latlng, signal) {
     returnGeometry: 'true',
     outSR: '4326',
     geometryPrecision: '6',
-    resultRecordCount: '5',
     f: 'geojson'
   });
   const response = await fetch(`${source.url}?${params.toString()}`, { signal });
@@ -6994,19 +6993,43 @@ async function fetchParcelAtPoint(source, latlng, signal) {
   return feature;
 }
 
+function canSelectOverviewParcel() {
+  const zoom = state.map?.getZoom();
+  return state.parcelsEnabled && zoom >= PARCEL_MIN_ZOOM && zoom < PARCEL_DETAIL_ZOOM;
+}
+
+function cancelParcelOverviewClick() {
+  state.parcelOverviewClickController?.abort();
+  state.parcelOverviewClickController = null;
+}
+
 async function handleParcelOverviewClick(latlng) {
-  if (!state.parcelsEnabled || !state.map || state.map.getZoom() < PARCEL_MIN_ZOOM || state.map.getZoom() >= PARCEL_DETAIL_ZOOM) return;
+  if (!canSelectOverviewParcel()) return;
+  cancelParcelOverviewClick();
   const pointBounds = { west: latlng.lng, east: latlng.lng, south: latlng.lat, north: latlng.lat };
-  const sources = parcelSourcesForBounds(pointBounds);
-  const requestId = ++state.parcelOverviewClickRequestId;
-  setParcelBadge('Loading...');
+  const suggestedSources = parcelSourcesForBounds(pointBounds);
+  const displayedSource = PARCEL_SOURCES.find(source => source.key === state.parcelOverviewSourceKey);
+  const preferred = displayedSource || suggestedSources[0];
+  const controller = new AbortController();
+  state.parcelOverviewClickController = controller;
+  const timeout = setTimeout(() => controller.abort(), 10000);
+  setParcelBadge('Finding parcel…');
   try {
-    const controller = new AbortController();
-    const results = await Promise.allSettled(sources.map(source => fetchParcelAtPoint(source, latlng, controller.signal)));
-    if (requestId !== state.parcelOverviewClickRequestId || !state.parcelsEnabled) return;
-    const feature = results.find(result => result.status === 'fulfilled' && result.value)?.value;
-    setParcelBadge('Overview');
-    if (!feature) return;
+    const query = source => fetchParcelAtPoint(source, latlng, controller.signal);
+    let feature = preferred ? await query(preferred).catch(() => null) : null;
+    if (!feature && !controller.signal.aborted) {
+      feature = await Promise.any(PARCEL_SOURCES.filter(source => source !== preferred).map(async source => {
+        const match = await query(source);
+        if (!match) throw new Error('No parcel at this point');
+        return match;
+      })).catch(() => null);
+    }
+    if (state.parcelOverviewClickController !== controller || !canSelectOverviewParcel()) return;
+    if (!feature) {
+      setParcelBadge(controller.signal.aborted ? 'Try again' : 'No parcel here');
+      return;
+    }
+    setParcelBadge('Click a parcel');
     const layerGroup = ensureParcelLayer();
     clearParcelSelection(true);
     layerGroup.clearLayers();
@@ -7019,9 +7042,12 @@ async function handleParcelOverviewClick(latlng) {
     selectedLayer.bringToFront?.();
     selectedLayer.openPopup(latlng);
   } catch (err) {
-    if (requestId !== state.parcelOverviewClickRequestId) return;
+    if (state.parcelOverviewClickController !== controller) return;
     console.warn('Parcel details could not be loaded', err);
-    setParcelBadge('Overview');
+    setParcelBadge('Try again');
+  } finally {
+    clearTimeout(timeout);
+    if (state.parcelOverviewClickController === controller) cancelParcelOverviewClick();
   }
 }
 
@@ -7129,7 +7155,7 @@ async function refreshParcelLayer() {
     state.parcelRequestId += 1;
     state.parcelLastQueryKey = '';
     state.parcelAbortController?.abort();
-    state.parcelOverviewClickRequestId += 1;
+    cancelParcelOverviewClick();
     hideParcelOverview();
     layer.clearLayers();
     clearParcelDimensionLabels(true);
@@ -7142,11 +7168,10 @@ async function refreshParcelLayer() {
     state.parcelRequestId += 1;
     state.parcelLastQueryKey = '';
     state.parcelAbortController?.abort();
-    layer.clearLayers();
+    if (!state.parcelSelectedLayer) layer.clearLayers();
     clearParcelDimensionLabels(true);
-    clearParcelSelection(true);
     showParcelOverview(parcelSourcesForBounds(bounds)[0]);
-    setParcelBadge('Overview');
+    if (!state.parcelOverviewClickController) setParcelBadge('Click a parcel');
     return;
   }
   hideParcelOverview();
@@ -7196,7 +7221,7 @@ function setParcelsEnabled(enabled) {
   clearTimeout(state.parcelRefreshTimer);
   if (!state.parcelsEnabled) {
     state.parcelRequestId += 1;
-    state.parcelOverviewClickRequestId += 1;
+    cancelParcelOverviewClick();
     state.parcelLastQueryKey = '';
     state.parcelAbortController?.abort();
     clearParcelSelection(true);
@@ -8039,7 +8064,7 @@ async function loadData() {
     if (state.newDealsAddMode) { handleNewDealMapClick(e.latlng); return; }
     if (marketSnapshotModeActive() && state.marketSnapshot.radiusMiles) { handleMarketSnapshotPoint(e.latlng); return; }
     if (marketQuickviewModeActive() && state.marketQuickview.radiusMiles) { handleMarketQuickviewPoint(e.latlng); return; }
-    if (state.parcelsEnabled && state.map.getZoom() >= PARCEL_MIN_ZOOM && state.map.getZoom() < PARCEL_DETAIL_ZOOM) handleParcelOverviewClick(e.latlng);
+    if (canSelectOverviewParcel()) handleParcelOverviewClick(e.latlng);
   });
 }
 
@@ -8930,6 +8955,7 @@ function bindUI() {
   state.map.on('moveend zoomend', scheduleAddressRefresh);
   state.map.on('moveend zoomend', scheduleParcelRefresh);
   state.map.on('movestart', () => {
+    cancelParcelOverviewClick();
     if (state.parcelSelectedLayer) clearParcelSelection(true);
     if (state.parcelDimensionsEnabled) clearParcelDimensionLabels(false);
   });
@@ -9308,6 +9334,10 @@ function bindUI() {
       if (state.newDealsAddMode || state.newDealsAddCategoryChooserOpen) setNewDealAddMode(false);
       clearNewDealPlaceResultMarker();
       clearNewDealPlaceSuggestions();
+      if (state.parcelOverviewClickController) {
+        cancelParcelOverviewClick();
+        if (canSelectOverviewParcel()) setParcelBadge('Click a parcel');
+      }
       if (state.parcelSelectedLayer) clearParcelSelection(true);
       if (marketSnapshotModeActive()) resetMarketSnapshotMode();
       closeMarketSnapshotModal();
