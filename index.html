@@ -176,8 +176,8 @@
     .parcel-subfilters .check:has(input:disabled){opacity:.55}
     .home-size-details{margin:-3px 0 8px 26px;padding:3px 4px 7px 10px;border-left:2px solid #dbe7f3;font-size:12px;color:#475569}
     .home-size-details label{display:flex;align-items:center;gap:5px;margin:7px 0}
-    .home-size-gradient{height:9px;border-radius:5px;border:1px solid #64748b;margin:6px 0 3px}
-    .home-size-scale{display:flex;justify-content:space-between;font-variant-numeric:tabular-nums}
+    .legend .home-size-legend-swatch{border-radius:50%}
+    .home-size-popup-actions{margin-top:9px}
     .parcel-dimension-label{background:transparent!important;border:0!important;pointer-events:none!important}
     .parcel-dimension-label-inner{position:absolute;left:0;top:0;padding:2px 4px;border:1px solid rgba(23,56,95,.28);border-radius:4px;background:rgba(255,255,255,.88);box-shadow:0 1px 3px rgba(15,23,42,.18);color:#17385f;font:900 10px/1 Arial,sans-serif;white-space:nowrap;transform-origin:center;pointer-events:none}
 
@@ -299,6 +299,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
         <select id="mapThemeSelect" class="wide-select">
           <option value="hub">Hub View</option>
           <option value="clear">Clear View</option>
+          <option value="home-size">Home Size View</option>
           <option value="outline">Outline View</option>
           <option value="schools">School Score Heat Map</option>
           <option value="retail">Retail Density</option>
@@ -384,8 +385,6 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
         <div id="homeSizeDetails" class="home-size-details" hidden>
           <strong>Assessor-Reported Living Area</strong>
           <div>Florida • homes built in 2000 or later</div>
-          <div id="homeSizeGradient" class="home-size-gradient" aria-hidden="true"></div>
-          <div class="home-size-scale"><span>1,200 or less</span><span>2,100</span><span>3,000+</span></div>
           <label><input type="checkbox" id="includeHomeSizeMobile"> Include mobile homes</label>
           <div id="homeSizeStatus" role="status"></div>
         </div>
@@ -687,14 +686,14 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
   })();
   </script>
   <script src="js/address-tiles-vendor.js"></script>
-  <script src="js/home-size.js?v=1"></script>
+  <script src="js/home-size.js?v=3"></script>
   <!-- app-v2_10_19.js is loaded ONLY after Scope authentication succeeds. -->
   <script>
     globalThis.SCOPE_LOAD_ATLAS = function () {
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=home-size-beta-1';
+      script.src = 'app-v2_10_19.js?v=home-size-view-1';
       script.async = false;
       document.body.appendChild(script);
     };

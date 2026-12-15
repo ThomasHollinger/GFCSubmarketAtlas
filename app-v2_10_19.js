@@ -7502,10 +7502,17 @@ function styleFeature(feature) {
   };
 }
 
+function activeMapTheme() {
+  // Home Size temporarily overrides the base theme, without resetting other layers.
+  return document.getElementById('toggleHomeSize')?.checked ? 'home-size' : state.mapTheme;
+}
+
+function isClearMapTheme(theme = activeMapTheme()) {
+  return theme === 'clear' || theme === 'home-size';
+}
+
 function legendHtml() {
-  if (state.mapTheme === 'clear') {
-    return `<b>Clear View</b><div class="legend-subtitle">Basemap and selected layers only</div>`;
-  }
+  if (activeMapTheme() === 'home-size') return window.scopeHomeSizeLegendHtml();
   if (state.mapTheme === 'outline') {
     return `<b>Outline View</b><div class="legend-subtitle">Submarket boundaries only</div>` + hubOrder.map(hub => {
       const count = state.features.filter(f => f.properties.Hub === hub).length;
@@ -7556,13 +7563,16 @@ function legendHtml() {
 function updateLegend() {
   if (!state.map || !state.legend) return;
 
+  const theme = activeMapTheme();
   // Clear View intentionally has no legend. Remove the Leaflet control itself
   // so the previous theme's legend cannot remain visible with stale content.
-  if (state.mapTheme === 'clear') {
+  if (theme === 'clear') {
     if (state.legend._map === state.map) state.map.removeControl(state.legend);
     return;
   }
 
+  const position = theme === 'home-size' ? 'bottomleft' : 'bottomright';
+  if (state.legend.getPosition() !== position) state.legend.setPosition(position);
   // Re-add the legend when switching from Clear View to any themed view.
   if (state.legend._map !== state.map) state.legend.addTo(state.map);
   const el = state.legend.getContainer();
@@ -7572,9 +7582,15 @@ function updateLegend() {
 function setMapTheme(theme, options = {}) {
   state.mapTheme = theme;
   if (!options.preserveReturn && !overlayThemes.has(theme)) state.returnTheme = theme;
+  applyMapTheme();
+}
+
+function applyMapTheme() {
+  const theme = activeMapTheme();
+  document.getElementById('mapThemeSelect').value = theme;
   const submarketToggle = document.getElementById('toggleSubmarkets');
   if (state.submarketLayer) {
-    if (theme === 'clear') {
+    if (isClearMapTheme(theme)) {
       if (state.map.hasLayer(state.submarketLayer)) state.map.removeLayer(state.submarketLayer);
     } else {
       state.submarketLayer.setStyle(styleFeature);
@@ -7986,12 +8002,13 @@ async function loadData() {
         }));
       }
     }
-  }).addTo(state.map);
+  });
+  if (!isClearMapTheme() && document.getElementById('toggleSubmarkets').checked) state.submarketLayer.addTo(state.map);
   state.submarketNumberLayer = L.layerGroup(submarketNumberMarkers);
-  if (state.mapTheme === 'hub') state.submarketNumberLayer.addTo(state.map);
+  if (activeMapTheme() === 'hub') state.submarketNumberLayer.addTo(state.map);
 
   state.map.fitBounds(state.submarketLayer.getBounds(), { padding: [24, 24] });
-  if (state.mapTheme !== 'clear') state.legend.addTo(state.map);
+  updateLegend();
   state.newDeals = readLocalNewDeals();
   rebuildNewDealsLayer();
   await initializeFirebaseNewDeals();
@@ -8875,9 +8892,11 @@ function bindUI() {
   }
   document.getElementById('resetBtn').addEventListener('click', resetView);
   document.getElementById('toggleSubmarkets').addEventListener('change', e => {
-    if (e.target.checked && state.mapTheme !== 'clear') state.submarketLayer.addTo(state.map);
+    if (!state.submarketLayer) return;
+    if (e.target.checked && !isClearMapTheme()) state.submarketLayer.addTo(state.map);
     else state.map.removeLayer(state.submarketLayer);
   });
+  document.getElementById('toggleHomeSize').addEventListener('change', applyMapTheme);
   document.getElementById('toggleAddresses')?.addEventListener('change', e => {
     setAddressesEnabled(e.target.checked);
   });
@@ -9282,10 +9301,21 @@ function bindUI() {
   document.getElementById('downloadColdDealsKml')?.addEventListener('click', exportColdDealsKml);
   document.getElementById('downloadDeadDealsKml')?.addEventListener('click', exportDeadDealsKml);
   document.getElementById('mapThemeSelect').addEventListener('change', e => {
-    if (document.getElementById('toggleDemographics')) document.getElementById('toggleDemographics').checked = ['income','population'].includes(e.target.value);
-    if (state.parcelsEnabled) state.parcelReturnTheme = e.target.value;
-    state.returnTheme = e.target.value;
-    setMapTheme(e.target.value);
+    const theme = e.target.value;
+    const homeSize = document.getElementById('toggleHomeSize');
+    if (theme === 'home-size') {
+      homeSize.checked = true;
+      homeSize.dispatchEvent(new Event('change'));
+      return;
+    }
+    if (document.getElementById('toggleDemographics')) document.getElementById('toggleDemographics').checked = ['income','population'].includes(theme);
+    if (state.parcelsEnabled) state.parcelReturnTheme = theme;
+    state.returnTheme = theme;
+    if (homeSize.checked) {
+      state.mapTheme = theme;
+      homeSize.checked = false;
+      homeSize.dispatchEvent(new Event('change'));
+    } else setMapTheme(theme);
   });
   document.getElementById('basemapSelect').addEventListener('change', e => {
     Object.values(state.basemaps).forEach(l => state.map.removeLayer(l));
@@ -9307,6 +9337,7 @@ function bindUI() {
 initMap();
 bindUI();
 window.initializeScopeHomeSize?.(state.map);
+if (document.getElementById('toggleHomeSize').checked) applyMapTheme();
 loadData()
   .then(() => {
     // Load school data in the background so sidebar ratings are available
