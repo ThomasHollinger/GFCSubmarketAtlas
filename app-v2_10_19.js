@@ -64,6 +64,7 @@ const state = {
   parcelRefreshTimer: null,
   parcelRequestId: 0,
   parcelLastQueryKey: '',
+  parcelPendingQueryKey: '',
   parcelAbortController: null,
   parcelSelectedLayer: null,
   selected: null,
@@ -6860,7 +6861,7 @@ function parcelQueryBounds() {
   const east = bounds.getEast();
   return {
     south, west, north, east,
-    key: `${state.map.getZoom()}|${[south, west, north, east].map(value => value.toFixed(5)).join('|')}`
+    key: `detail-v2|${state.map.getZoom()}|${[south, west, north, east].map(value => value.toFixed(5)).join('|')}`
   };
 }
 
@@ -6980,9 +6981,11 @@ function createParcelOverviewGridLayer(source) {
     }
   });
   const layer = new ParcelOverviewGrid({
-    pane: 'parcelPane',
+    pane: 'parcelOverviewPane',
     minZoom: PARCEL_MIN_ZOOM,
-    maxZoom: PARCEL_DETAIL_ZOOM - 1,
+    // Overzoom the outline tiles at the closest levels instead of asking
+    // county servers for ever-smaller geometry-only query envelopes.
+    maxNativeZoom: 18,
     updateWhenIdle: true,
     updateWhenZooming: false,
     keepBuffer: 1,
@@ -7033,7 +7036,9 @@ async function fetchParcelAtPoint(source, latlng, signal) {
 
 function canSelectOverviewParcel() {
   const zoom = state.map?.getZoom();
-  return state.parcelsEnabled && zoom >= PARCEL_MIN_ZOOM && zoom < PARCEL_DETAIL_ZOOM;
+  return state.parcelsEnabled && zoom >= PARCEL_MIN_ZOOM &&
+    (zoom < PARCEL_DETAIL_ZOOM ||
+      (state.parcelOverviewLayer && state.map.hasLayer(state.parcelOverviewLayer)));
 }
 
 function cancelParcelOverviewClick() {
@@ -7139,7 +7144,12 @@ function parcelSourcesForBounds(bounds) {
 
 async function loadVisibleParcels(bounds, signal) {
   const sources = parcelSourcesForBounds(bounds);
-  const results = await Promise.allSettled(sources.map(source => fetchParcelSource(source, bounds, signal)));
+  const query = candidates => Promise.allSettled(candidates.map(source => fetchParcelSource(source, bounds, signal)));
+  const results = await query(sources);
+  if (!signal.aborted && sources.length < PARCEL_SOURCES.length &&
+      !results.some(result => result.status === 'fulfilled' && result.value.features.length)) {
+    results.push(...await query(PARCEL_SOURCES.filter(source => !sources.includes(source))));
+  }
   if (signal.aborted) throw new DOMException('Parcel request was cancelled', 'AbortError');
   const fulfilled = results.filter(result => result.status === 'fulfilled');
   if (!fulfilled.length) {
@@ -7157,32 +7167,45 @@ async function loadVisibleParcels(bounds, signal) {
     exceeded,
     features: features.filter(feature => {
       const p = feature.properties || {};
-      const id = parcelFirstValue(p.PARCEL_ID, p.PARCELNO, p.PARCEL_NUM, p.PAR_NUM, p.Parcel_Number, p.ParcelNo, p.PID, p.OBJECTID, p.OBJECTID_1);
+      if (!['Polygon', 'MultiPolygon'].includes(feature.geometry?.type)) return false;
+      const id = parcelFirstValue(p.PARCEL_ID, p.PARCELNO, p.PARCEL_NUM, p.PAR_NUM, p.Parcel_Number, p.ParcelNo, p.PID, p.OBJECTID, p.OBJECTID_1, feature.id);
       const key = `${p.__parcelSourceKey || ''}:${id}`;
-      if (!id || seen.has(key)) return false;
+      if (!id) return true; // Keep usable geometry even when the service omits the ID.
+      if (seen.has(key)) return false;
       seen.add(key);
       return true;
     })
   };
 }
 
-function renderParcelFeatures(result) {
+function hasUsableParcelDetails(result) {
+  return result?.features?.length > 0 && result.features.length <= PARCEL_MAX_FEATURES;
+}
+
+function renderParcelFeatures(result, queryKey) {
   const layer = ensureParcelLayer();
+  cancelParcelOverviewClick();
   clearParcelSelection(true);
   layer.clearLayers();
   clearParcelDimensionLabels(false);
-  const features = result?.features || [];
-  if (!features.length) {
-    setParcelBadge('No parcels');
-    return;
-  }
-  if (features.length > PARCEL_MAX_FEATURES) {
-    setParcelBadge('Zoom closer');
-    return;
-  }
+  const features = result.features;
   layer.addData({ type: 'FeatureCollection', features });
+  state.parcelLastQueryKey = queryKey;
+  hideParcelOverview();
   renderParcelDimensionLabels();
   setParcelBadge(result.exceeded ? `${features.length.toLocaleString()}+ shown` : `${features.length.toLocaleString()} shown`);
+}
+
+function cancelParcelDetailRequest() {
+  state.parcelRequestId += 1;
+  state.parcelPendingQueryKey = '';
+  state.parcelAbortController?.abort();
+  state.parcelAbortController = null;
+}
+
+function showParcelDetailFallback(bounds) {
+  showParcelOverview(parcelSourcesForBounds(bounds)[0]);
+  setParcelBadge('Click a parcel');
 }
 
 async function refreshParcelLayer() {
@@ -7190,9 +7213,8 @@ async function refreshParcelLayer() {
   const layer = ensureParcelLayer();
   if (!state.map.hasLayer(layer)) layer.addTo(state.map);
   if (state.map.getZoom() < PARCEL_MIN_ZOOM) {
-    state.parcelRequestId += 1;
+    cancelParcelDetailRequest();
     state.parcelLastQueryKey = '';
-    state.parcelAbortController?.abort();
     cancelParcelOverviewClick();
     hideParcelOverview();
     layer.clearLayers();
@@ -7203,48 +7225,60 @@ async function refreshParcelLayer() {
   }
   const bounds = parcelQueryBounds();
   if (state.map.getZoom() < PARCEL_DETAIL_ZOOM) {
-    state.parcelRequestId += 1;
+    cancelParcelDetailRequest();
     state.parcelLastQueryKey = '';
-    state.parcelAbortController?.abort();
     if (!state.parcelSelectedLayer) layer.clearLayers();
     clearParcelDimensionLabels(true);
     showParcelOverview(parcelSourcesForBounds(bounds)[0]);
     if (!state.parcelOverviewClickController) setParcelBadge('Click a parcel');
     return;
   }
-  hideParcelOverview();
-  if (bounds.key === state.parcelLastQueryKey && layer.getLayers().length) return;
-  state.parcelLastQueryKey = bounds.key;
-  const cached = state.parcelCache.get(bounds.key);
-  if (cached) {
-    renderParcelFeatures(cached);
+  if (bounds.key === state.parcelPendingQueryKey) return;
+  cancelParcelDetailRequest();
+  if (bounds.key === state.parcelLastQueryKey && layer.getLayers().length) {
+    hideParcelOverview();
+    renderParcelDimensionLabels();
     return;
   }
-  const requestId = ++state.parcelRequestId;
-  state.parcelAbortController?.abort();
+  const cached = state.parcelCache.get(bounds.key);
+  if (hasUsableParcelDetails(cached)) {
+    renderParcelFeatures(cached, bounds.key);
+    return;
+  }
+  // Keep the overview visible while detail loads. A failed or empty response
+  // should leave outlines on the map, with point lookup still available.
+  const requestId = state.parcelRequestId;
   const controller = new AbortController();
   state.parcelAbortController = controller;
+  state.parcelPendingQueryKey = bounds.key;
   setParcelBadge('Loading...');
   try {
     const persistent = await readParcelPersistentCache(bounds.key);
     if (!state.parcelsEnabled || requestId !== state.parcelRequestId || controller.signal.aborted) return;
-    if (persistent) {
+    if (hasUsableParcelDetails(persistent)) {
       state.parcelCache.set(bounds.key, persistent);
-      renderParcelFeatures(persistent);
+      renderParcelFeatures(persistent, bounds.key);
       return;
     }
     const result = await loadVisibleParcels(bounds, controller.signal);
     if (!state.parcelsEnabled || requestId !== state.parcelRequestId) return;
+    if (!hasUsableParcelDetails(result)) {
+      showParcelDetailFallback(bounds);
+      return;
+    }
     state.parcelCache.set(bounds.key, result);
     while (state.parcelCache.size > 12) state.parcelCache.delete(state.parcelCache.keys().next().value);
     writeParcelPersistentCache(bounds.key, result).catch(() => {});
-    renderParcelFeatures(result);
+    renderParcelFeatures(result, bounds.key);
   } catch (err) {
     if (err?.name === 'AbortError' || !state.parcelsEnabled || requestId !== state.parcelRequestId) return;
     console.warn('Parcel View could not be loaded', err);
-    state.parcelLastQueryKey = '';
-    layer.clearLayers();
-    setParcelBadge('Unavailable');
+    showParcelDetailFallback(bounds);
+  } finally {
+    if (requestId === state.parcelRequestId) {
+      state.parcelPendingQueryKey = '';
+      state.parcelAbortController = null;
+    }
   }
 }
 
@@ -7258,10 +7292,9 @@ function setParcelsEnabled(enabled) {
   state.parcelsEnabled = !!enabled;
   clearTimeout(state.parcelRefreshTimer);
   if (!state.parcelsEnabled) {
-    state.parcelRequestId += 1;
+    cancelParcelDetailRequest();
     cancelParcelOverviewClick();
     state.parcelLastQueryKey = '';
-    state.parcelAbortController?.abort();
     clearParcelSelection(true);
     clearParcelDimensionLabels(true);
     hideParcelOverview();
@@ -7917,6 +7950,9 @@ function initMap() {
   state.map.createPane('addressLabelPane');
   state.map.getPane('addressLabelPane').style.zIndex = 590;
   state.map.getPane('addressLabelPane').style.pointerEvents = 'auto';
+  state.map.createPane('parcelOverviewPane');
+  state.map.getPane('parcelOverviewPane').style.zIndex = 425;
+  state.map.getPane('parcelOverviewPane').style.pointerEvents = 'none';
   state.map.createPane('parcelPane');
   state.map.getPane('parcelPane').style.zIndex = 430;
   state.map.getPane('parcelPane').style.pointerEvents = 'auto';
