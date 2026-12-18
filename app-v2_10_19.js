@@ -110,6 +110,7 @@ const state = {
     destination: null,
     destinationLabel: '',
     routeLayer: null,
+    originMarker: null,
     destinationMarker: null,
     requestId: 0
   },
@@ -1259,6 +1260,7 @@ function updateMarketSnapshotUI() {
 }
 
 function setMarketSnapshotMode(active, radiusMiles = null) {
+  if (active && state.directions.active) endDirections();
   state.marketSnapshot = state.marketSnapshot || { active: false, radiusMiles: null, awaitingPoint: false, busy: false, pendingCenter: null, radiusLayer: null, radiusCircle: null, promptMarker: null, promptEl: null };
   const previousRadius = state.marketSnapshot.radiusMiles;
   state.marketSnapshot.active = !!active;
@@ -1788,6 +1790,7 @@ function updateMarketQuickviewUI() {
 }
 
 function setMarketQuickviewMode(active, radiusMiles = null) {
+  if (active && state.directions.active) endDirections();
   state.marketQuickview = state.marketQuickview || { active: false, loaded: false, data: null, submarket: MARKET_QUICKVIEW_DEFAULT_SUBMARKET, radiusMiles: null, awaitingPoint: false, busy: false, pendingCenter: null, radiusLayer: null, radiusCircle: null, promptMarker: null };
   const prevRadius = state.marketQuickview.radiusMiles;
   state.marketQuickview.active = !!active;
@@ -3177,6 +3180,7 @@ async function initializeFirebaseNewDeals() {
 
 async function setNewDealAddMode(active, category = NEW_DEAL_CATEGORY.NEW_DEAL) {
   if (active && !await authorizeNewDealEditing()) return;
+  if (active && state.directions.active) endDirections();
   if (active && state.builderFilters.SelectedCommunities) {
     state.builderFilters.SelectedCommunities = false;
     const selectedInput = document.querySelector('.builder-filter[data-builder-filter="SelectedCommunities"]');
@@ -3617,6 +3621,11 @@ function showNewDealPlaceResultMarker(lat, lng, label) {
     title: label || 'Search result',
     zIndexOffset: 1600
   }).addTo(state.map);
+  newDealPlaceResultMarker.on('click', event => {
+    if (!state.directions.active) return;
+    L.DomEvent.stopPropagation(event);
+    handleDirectionsPoint(event.latlng, label || 'Search result');
+  });
   if (label) newDealPlaceResultMarker.bindTooltip(label, { direction: 'top', offset: [0, -12] });
 }
 
@@ -4743,7 +4752,7 @@ function buildLifestyleLayer() {
     marker._atlasDirectionsLabel = p.Name || 'Lifestyle Amenity';
     marker.bindPopup(lifestylePopupHtml(p));
     enableMarkerHoverPopup(marker);
-    marker.on('click', () => selectLifestyleAmenity(feature));
+    marker.on('click', () => { if (!state.directions.active) selectLifestyleAmenity(feature); });
     state.lifestyleMarkerIndex.set(p.OSMID, marker);
     state.lifestyleLayer.addLayer(marker);
   });
@@ -5252,7 +5261,7 @@ function enableMarkerHoverPopup(marker) {
   marker._atlasPopupPinned = false;
 
   marker.on('mouseover', () => {
-    if (!marker._atlasPopupPinned && marker.getPopup && marker.getPopup()) marker.openPopup();
+    if (!state.directions.active && !marker._atlasPopupPinned && marker.getPopup && marker.getPopup()) marker.openPopup();
   });
   marker.on('mouseout', () => {
     if (!marker._atlasPopupPinned && marker.getPopup && marker.getPopup()) marker.closePopup();
@@ -5263,8 +5272,9 @@ function enableMarkerHoverPopup(marker) {
   });
   marker.on('click', (event) => {
     if (state.directions && state.directions.active) {
-      if (event && event.originalEvent && typeof L !== 'undefined' && L.DomEvent) L.DomEvent.stop(event.originalEvent);
-      handleDirectionsDestination(marker.getLatLng(), directionLabelForMarker(marker));
+      L.DomEvent.stopPropagation(event);
+      marker.closePopup();
+      handleDirectionsPoint(marker.getLatLng(), directionLabelForMarker(marker));
       return;
     }
     if (marker.getPopup && marker.getPopup()) {
@@ -5296,6 +5306,8 @@ function ensureDirectionsPanel() {
     <button type="button" class="atlas-directions-end">End Directions</button>`;
   const mapEl = state.map.getContainer();
   mapEl.appendChild(panel);
+  L.DomEvent.disableClickPropagation(panel);
+  L.DomEvent.disableScrollPropagation(panel);
   panel.querySelector('.atlas-directions-close')?.addEventListener('click', () => endDirections());
   panel.querySelector('.atlas-directions-end')?.addEventListener('click', () => endDirections());
   return panel;
@@ -5337,8 +5349,8 @@ function updateDirectionsPanel(stateText = '') {
   const panel = ensureDirectionsPanel();
   if (!panel) return;
   panel.querySelector('.atlas-directions-status').textContent = stateText ? ` • ${stateText}` : '';
-  panel.querySelector('.atlas-directions-from').textContent = state.directions.originLabel || '—';
-  panel.querySelector('.atlas-directions-to').textContent = state.directions.destinationLabel || 'Click a destination';
+  panel.querySelector('.atlas-directions-from').textContent = state.directions.originLabel || 'Click a starting point';
+  panel.querySelector('.atlas-directions-to').textContent = state.directions.origin ? state.directions.destinationLabel || 'Click a destination' : '—';
 }
 
 function clearDirectionsRouteLayers() {
@@ -5351,25 +5363,49 @@ function clearDirectionsRouteLayers() {
 function setDirectionsCursor(active) {
   const mapEl = state.map?.getContainer();
   if (mapEl) mapEl.classList.toggle('atlas-directions-active', !!active);
+  document.getElementById('directionsToggle')?.setAttribute('aria-pressed', String(!!active));
 }
 
-function startDirectionsFrom(latlng, label = 'Selected location') {
-  if (!state.map || !latlng) return;
-  clearDirectionsRouteLayers();
+function beginDirections(latlng = null, label = '') {
+  if (!state.map) return;
+  if (state.directions.active) endDirections();
+  if (state.streetView.active || state.streetView.loading) setStreetViewMode(false);
+  if (marketSnapshotModeActive()) resetMarketSnapshotMode();
+  if (marketQuickviewModeActive()) resetMarketQuickviewMode();
+  if (state.newDealsAddMode || state.newDealsAddCategoryChooserOpen) setNewDealAddMode(false);
+  state.map.closePopup();
   state.directions.active = true;
-  state.directions.origin = { lat: Number(latlng.lat), lng: Number(latlng.lng) };
-  state.directions.originLabel = label || 'Selected location';
-  state.directions.destination = null;
-  state.directions.destinationLabel = '';
-  state.directions.requestId += 1;
+  state.directions.origin = latlng ? { lat: Number(latlng.lat), lng: Number(latlng.lng) } : null;
+  state.directions.originLabel = label;
   const panel = ensureDirectionsPanel();
   panel.hidden = false;
   panel.classList.add('active');
   panel.querySelector('.atlas-directions-summary').hidden = true;
   panel.querySelector('.atlas-directions-loading').hidden = true;
   panel.querySelector('.atlas-directions-steps').hidden = true;
-  updateDirectionsPanel('Choose destination');
+  updateDirectionsPanel(latlng ? 'Choose destination' : 'Choose starting point');
   setDirectionsCursor(true);
+}
+
+function startDirectionsFrom(latlng, label = 'Selected location') {
+  if (latlng) beginDirections(latlng, label);
+}
+
+function handleDirectionsPoint(latlng, label = '') {
+  if (!state.directions.active || !latlng) return;
+  const point = { lat: Number(latlng.lat), lng: Number(latlng.lng) };
+  if (!Number.isFinite(point.lat) || !Number.isFinite(point.lng)) return;
+  const pointLabel = label || `${point.lat.toFixed(5)}, ${point.lng.toFixed(5)}`;
+  if (state.directions.origin) {
+    handleDirectionsDestination(point, pointLabel);
+    return;
+  }
+  state.directions.origin = point;
+  state.directions.originLabel = pointLabel;
+  state.directions.originMarker = L.circleMarker(point, {
+    radius: 8, color: '#17385f', weight: 3, fillColor: '#17385f', fillOpacity: 1, interactive: false
+  }).addTo(state.map);
+  updateDirectionsPanel('Choose destination');
 }
 
 async function fetchDrivingRoute(origin, destination, requestId) {
@@ -5384,7 +5420,7 @@ async function fetchDrivingRoute(origin, destination, requestId) {
 }
 
 async function handleDirectionsDestination(latlng, label = 'Selected location') {
-  if (!state.directions.active || !latlng) return;
+  if (!state.directions.active || !state.directions.origin || !latlng) return;
   const destination = { lat: Number(latlng.lat), lng: Number(latlng.lng) };
   if (!Number.isFinite(destination.lat) || !Number.isFinite(destination.lng)) return;
   state.directions.destination = destination;
@@ -5400,13 +5436,13 @@ async function handleDirectionsDestination(latlng, label = 'Selected location') 
   panel.querySelector('.atlas-directions-loading').hidden = false;
   updateDirectionsPanel('Calculating route');
   if (state.map) {
-    state.directions.destinationMarker = L.circleMarker([destination.lat, destination.lng], { radius: 8, color: '#17385f', weight: 3, fillColor: '#fff', fillOpacity: 1, zIndexOffset: 2000 });
+    state.directions.destinationMarker = L.circleMarker([destination.lat, destination.lng], { radius: 8, color: '#17385f', weight: 3, fillColor: '#fff', fillOpacity: 1, interactive: false });
     state.directions.destinationMarker.addTo(state.map);
   }
   try {
     const route = await fetchDrivingRoute(state.directions.origin, destination, requestId);
     if (!route || requestId !== state.directions.requestId || !state.directions.active) return;
-    state.directions.routeLayer = L.geoJSON(route.geometry, { style: { color: '#17385f', weight: 5, opacity: 0.9 } }).addTo(state.map);
+    state.directions.routeLayer = L.geoJSON(route.geometry, { interactive: false, style: { color: '#17385f', weight: 5, opacity: 0.9 } }).addTo(state.map);
     const summary = panel.querySelector('.atlas-directions-summary');
     summary.hidden = false;
     panel.querySelector('.atlas-directions-distance').textContent = formatDirectionsDistance(route.distance);
@@ -5434,13 +5470,15 @@ async function handleDirectionsDestination(latlng, label = 'Selected location') 
 
 function handleDirectionsMapClick(latlng) {
   if (!state.directions.active) return false;
-  handleDirectionsDestination(latlng, 'Map location');
+  handleDirectionsPoint(latlng);
   return true;
 }
 
 function endDirections() {
   state.directions.requestId += 1;
   clearDirectionsRouteLayers();
+  state.directions.originMarker?.remove();
+  state.directions.originMarker = null;
   state.directions.active = false;
   state.directions.origin = null;
   state.directions.destination = null;
@@ -5759,8 +5797,8 @@ function buildBuilderLayer() {
     marker.on('popupopen', () => {
       requestAnimationFrame(() => requestAnimationFrame(() => positionBuilderHoverPopup(marker)));
     });
-    marker.on('click', () => selectBuilderSubdivision(feature, false));
-    marker.on('dblclick', () => selectBuilderSubdivision(feature, true));
+    marker.on('click', () => { if (!state.directions.active) selectBuilderSubdivision(feature, false); });
+    marker.on('dblclick', () => { if (!state.directions.active) selectBuilderSubdivision(feature, true); });
     state.builderMarkerIndex.set(p.BuilderSubdivisionID, marker);
     state.builderLayer.addLayer(marker);
   });
@@ -6320,9 +6358,9 @@ function bindAddressCopyPopup(marker, record) {
   });
   marker.on('click', event => {
     if (!state.directions || !state.directions.active) return;
-    if (event?.originalEvent && typeof L !== 'undefined' && L.DomEvent) L.DomEvent.stop(event.originalEvent);
+    L.DomEvent.stopPropagation(event);
     marker.closePopup();
-    handleDirectionsDestination(marker.getLatLng(), record.fullAddress);
+    handleDirectionsPoint(marker.getLatLng(), record.fullAddress);
   });
 }
 
@@ -7317,7 +7355,7 @@ function buildPOILayer() {
     marker._atlasDirectionsLabel = p.Name || p.Brand || 'Retail / Dining';
     marker.bindPopup(`<div class="poi-popup"><h3>${p.Name}</h3><p><b>Category:</b> ${p.Category}</p><p><b>Subcategory:</b> ${p.Subcategory}</p><p><b>Brand:</b> ${p.Brand || '—'}</p><p><b>Submarket:</b> ${p.SubmarketName || 'Outside submarket boundary'}</p><p><b>Source:</b> OpenStreetMap</p></div>`);
     enableMarkerHoverPopup(marker);
-    marker.on('click', () => selectPOI(feature));
+    marker.on('click', () => { if (!state.directions.active) selectPOI(feature); });
     state.poiMarkerIndex.set(p.OSMID, marker);
     state.poiLayer.addLayer(marker);
   });
@@ -7480,7 +7518,7 @@ async function loadHealthcare(showLayer = false) {
         const p = feature.properties || {};
         layer.bindPopup(`<div class="healthcare-popup"><h3>${p.Name || 'Healthcare Facility'}</h3><p><b>Type:</b> ${p.FacilityType || ''}</p><p><b>Address:</b> ${p.Address || '—'}</p><p><b>City:</b> ${p.City || ''} ${p.State || ''}</p><p><b>Submarket:</b> ${p.SubmarketName || 'Outside submarket boundary'}</p><p><b>Source:</b> ${p.Source || ''}</p></div>`);
         enableMarkerHoverPopup(layer);
-        layer.on('click', () => selectHealthcare(feature));
+        layer.on('click', () => { if (!state.directions.active) selectHealthcare(feature); });
       }
     });
     state.healthcareLoaded = true;
@@ -8025,8 +8063,8 @@ async function loadData() {
       layer.on({
         mouseover: () => layer.setStyle({ weight: 2.8, fillOpacity: 0.24 }),
         mouseout: () => state.submarketLayer.resetStyle(layer),
-        click: (e) => { if (state.directions && state.directions.active) { if (e && e.originalEvent) L.DomEvent.stop(e.originalEvent); handleDirectionsMapClick(e.latlng || layer.getCenter?.() || null); return; } if (state.newDealsAddMode) { if (e && e.originalEvent) L.DomEvent.stop(e.originalEvent); handleNewDealMapClick(e.latlng || layer.getCenter?.() || null); return; } if (marketSnapshotModeActive()) { if (e && e.originalEvent) L.DomEvent.stop(e.originalEvent); handleMarketSnapshotPoint(e.latlng || layer.getCenter?.() || null); return; } selectFeature(feature, layer, false); },
-        dblclick: (e) => { if (state.directions && state.directions.active) { if (e && e.originalEvent) L.DomEvent.stop(e.originalEvent); return; } if (state.newDealsAddMode) { if (e && e.originalEvent) L.DomEvent.stop(e.originalEvent); return; } if (marketSnapshotModeActive()) { if (e && e.originalEvent) L.DomEvent.stop(e.originalEvent); return; } selectFeature(feature, layer, true); }
+        click: (e) => { if (state.directions.active) { L.DomEvent.stopPropagation(e); handleDirectionsMapClick(e.latlng || layer.getCenter?.() || null); return; } if (state.newDealsAddMode) { if (e && e.originalEvent) L.DomEvent.stop(e.originalEvent); handleNewDealMapClick(e.latlng || layer.getCenter?.() || null); return; } if (marketSnapshotModeActive()) { if (e && e.originalEvent) L.DomEvent.stop(e.originalEvent); handleMarketSnapshotPoint(e.latlng || layer.getCenter?.() || null); return; } selectFeature(feature, layer, false); },
+        dblclick: (e) => { if (state.directions.active) { L.DomEvent.stopPropagation(e); return; } if (state.newDealsAddMode) { if (e && e.originalEvent) L.DomEvent.stop(e.originalEvent); return; } if (marketSnapshotModeActive()) { if (e && e.originalEvent) L.DomEvent.stop(e.originalEvent); return; } selectFeature(feature, layer, true); }
       });
       const p = feature.properties;
       layer.bindTooltip(`${p.DisplayName}`, { sticky: true, className: 'submarket-label' });
@@ -8066,6 +8104,8 @@ async function loadData() {
     if (marketQuickviewModeActive() && state.marketQuickview.radiusMiles) { handleMarketQuickviewPoint(e.latlng); return; }
     if (canSelectOverviewParcel()) handleParcelOverviewClick(e.latlng);
   });
+  const directionsButton = document.getElementById('directionsToggle');
+  if (directionsButton) directionsButton.disabled = false;
 }
 
 function renderRelease(meta) {
@@ -8522,8 +8562,8 @@ function refreshSchoolLayer() {
       const p = feature.properties;
       layer.bindPopup(schoolPopupHtml(p));
       enableMarkerHoverPopup(layer);
-      layer.on('click', () => selectSchool(feature, false));
-      layer.on('dblclick', () => selectSchool(feature, true));
+      layer.on('click', () => { if (!state.directions.active) selectSchool(feature, false); });
+      layer.on('dblclick', () => { if (!state.directions.active) selectSchool(feature, true); });
     }
   });
   if (wasVisible || document.getElementById('toggleSchools')?.checked) state.schoolLayer.addTo(state.map);
@@ -9298,6 +9338,10 @@ function bindUI() {
     if (e.target && e.target.id === 'marketSnapshotModal') closeMarketSnapshotModal();
   });
 
+  document.getElementById('directionsToggle')?.addEventListener('click', () => {
+    if (state.directions.active) endDirections();
+    else beginDirections();
+  });
   document.getElementById('streetViewToggle')?.addEventListener('click', e => {
     e.preventDefault();
     e.stopPropagation();
@@ -9592,10 +9636,10 @@ function bindUI() {
               });
               dot.bindPopup(() => popupForHome(row, dot), { autoPan: false, maxWidth: 285 });
               dot.on('click', event => {
-                if (!map.getContainer().classList.contains('atlas-directions-active')) return;
-                if (event.originalEvent) L.DomEvent.stop(event.originalEvent);
+                if (!state.directions.active) return;
+                L.DomEvent.stopPropagation(event);
                 dot.closePopup();
-                handleDirectionsDestination(dot.getLatLng(), fullAddressForHome(row) || 'Residential parcel');
+                handleDirectionsPoint(dot.getLatLng(), fullAddressForHome(row) || 'Residential parcel');
               });
               circles.addLayer(dot);
               count++;
