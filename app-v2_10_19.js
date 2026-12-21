@@ -7775,6 +7775,12 @@ function updateReferenceOverlayToggleStyle(id, active) {
   if (label) label.classList.toggle('is-active', !!active);
 }
 
+const REFERENCE_OVERLAY_TOGGLES = {
+  floodZones: 'toggleFloodZones',
+  contours: 'toggleContours',
+  majorRoads: 'toggleMajorRoads'
+};
+
 function setReferenceOverlay(name, enabled) {
   const layer = state.referenceOverlays[name];
   if (!layer || !state.map) return;
@@ -7784,7 +7790,7 @@ function setReferenceOverlay(name, enabled) {
   } else if (state.map.hasLayer(layer)) {
     state.map.removeLayer(layer);
   }
-  updateReferenceOverlayToggleStyle(name === 'floodZones' ? 'toggleFloodZones' : 'toggleContours', enabled);
+  updateReferenceOverlayToggleStyle(REFERENCE_OVERLAY_TOGGLES[name], enabled);
 }
 
 const SATELLITE_CITY_VECTOR_URL = 'https://basemaps.arcgis.com/arcgis/rest/services/World_Basemap_v2/VectorTileServer';
@@ -7837,15 +7843,15 @@ function loadSatelliteCityTile(z, x, y) {
   return pending;
 }
 
-function isSatelliteCitiesEnabled() {
-  return document.getElementById('basemapSelect')?.value === 'satellite' &&
-    !!document.getElementById('toggleCityNames')?.checked;
+function areCityLabelsEnabled() {
+  return !!document.getElementById('toggleCityNames')?.checked;
 }
 
-async function refreshSatelliteCityLabels() {
+async function refreshCityLabels() {
   const request = ++satelliteCityRequest;
-  if (!isSatelliteCitiesEnabled()) return;
+  if (!areCityLabelsEnabled()) return;
   const { map, referenceOverlays } = state;
+  if (!map || !Number.isFinite(map.getZoom())) return;
   const styled = referenceOverlays.styledCityNames;
   const fallback = referenceOverlays.cityNames;
   const bounds = map.getBounds();
@@ -7865,7 +7871,7 @@ async function refreshSatelliteCityLabels() {
   }
   try {
     const tiles = await Promise.all(requests);
-    if (request !== satelliteCityRequest || !isSatelliteCitiesEnabled()) return;
+    if (request !== satelliteCityRequest || !areCityLabelsEnabled()) return;
     styled.clearLayers();
     for (const { places, shift } of tiles) {
       for (const place of places) {
@@ -7884,33 +7890,36 @@ async function refreshSatelliteCityLabels() {
     if (!map.hasLayer(styled)) styled.addTo(map);
     if (map.hasLayer(fallback)) map.removeLayer(fallback);
   } catch (error) {
-    if (request !== satelliteCityRequest || !isSatelliteCitiesEnabled()) return;
+    if (request !== satelliteCityRequest || !areCityLabelsEnabled()) return;
     map.removeLayer(styled);
     if (!map.hasLayer(fallback)) fallback.addTo(map);
-    console.warn('Using standard satellite city labels:', error);
+    console.warn('Using standard city labels:', error);
   }
 }
 
-function syncSatelliteReferenceOverlays() {
+function syncCityLabels() {
   if (!state.map) return;
-  const isSatellite = document.getElementById('basemapSelect')?.value === 'satellite';
-  const roadsToggle = document.getElementById('toggleMajorRoads');
-  const citiesToggle = document.getElementById('toggleCityNames');
-  if (roadsToggle) roadsToggle.disabled = !isSatellite;
-  if (citiesToggle) citiesToggle.disabled = !isSatellite;
-  const roadsEnabled = isSatellite && !!roadsToggle?.checked;
-  const citiesEnabled = isSatelliteCitiesEnabled();
-  const { majorRoads, cityNames, styledCityNames } = state.referenceOverlays;
-  if (roadsEnabled && !state.map.hasLayer(majorRoads)) majorRoads.addTo(state.map);
-  if (!roadsEnabled) state.map.removeLayer(majorRoads);
+  const citiesEnabled = areCityLabelsEnabled();
+  const { cityNames, styledCityNames } = state.referenceOverlays;
   if (!citiesEnabled) {
     state.map.removeLayer(cityNames);
     state.map.removeLayer(styledCityNames);
     styledCityNames.clearLayers();
   }
-  refreshSatelliteCityLabels();
-  updateReferenceOverlayToggleStyle('toggleMajorRoads', roadsEnabled);
+  refreshCityLabels();
   updateReferenceOverlayToggleStyle('toggleCityNames', citiesEnabled);
+}
+
+function bindReferenceOverlayToggles() {
+  for (const [name, id] of Object.entries(REFERENCE_OVERLAY_TOGGLES)) {
+    const input = document.getElementById(id);
+    if (!input) continue;
+    const sync = () => setReferenceOverlay(name, input.checked);
+    input.addEventListener('change', sync);
+    sync();
+  }
+  document.getElementById('toggleCityNames')?.addEventListener('change', syncCityLabels);
+  syncCityLabels();
 }
 
 function initMap() {
@@ -8004,7 +8013,7 @@ function initMap() {
   );
   state.referenceOverlays.styledCityNames = L.layerGroup();
   state.referenceOverlays.styledCityNames.getAttribution = () => SATELLITE_CITY_ATTRIBUTION;
-  state.map.on('moveend', refreshSatelliteCityLabels);
+  state.map.on('moveend', refreshCityLabels);
 
   L.control.scale({ imperial: true, metric: true }).addTo(state.map);
   const legend = L.control({ position: 'bottomright' });
@@ -9456,17 +9465,8 @@ function bindUI() {
     Object.values(state.basemaps).forEach(l => state.map.removeLayer(l));
     state.basemaps[e.target.value].addTo(state.map);
     state.basemaps[e.target.value].bringToBack();
-    syncSatelliteReferenceOverlays();
   });
-  document.getElementById('toggleFloodZones')?.addEventListener('change', e => {
-    setReferenceOverlay('floodZones', e.target.checked);
-  });
-  document.getElementById('toggleContours')?.addEventListener('change', e => {
-    setReferenceOverlay('contours', e.target.checked);
-  });
-  document.getElementById('toggleMajorRoads')?.addEventListener('change', syncSatelliteReferenceOverlays);
-  document.getElementById('toggleCityNames')?.addEventListener('change', syncSatelliteReferenceOverlays);
-  syncSatelliteReferenceOverlays();
+  bindReferenceOverlayToggles();
 }
 
 // Keep the Home Viewer layer with the authenticated app so there is no separate
