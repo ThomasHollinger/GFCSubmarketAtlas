@@ -9477,44 +9477,65 @@ function bindUI() {
   const ROOT = 'data/home-size-zonda';
   const MIN_ZOOM = 14;
   const NO_DATA_COLOR = '#9CA3AF';
-  const ROYGBIV = ['#D7191C','#F04B24','#F68B2C','#F6C945','#F2E94E','#8BC34A','#2ECC71','#20B2AA','#2F80ED','#4B4DCC','#8E44AD'];
+  const SQFT_COLORS = [[220,38,38],[249,115,22],[250,204,21],[34,197,94],[37,99,235],[67,56,202],[168,85,247]];
+  const PRICE_COLORS = ['#DC2626','#F97316','#FACC15','#22C55E','#2563EB','#4338CA','#6D28D9','#9333EA','#A855F7'];
+  const PSF_COLORS = ['#DC2626','#F97316','#FACC15','#22C55E','#2563EB','#4338CA','#6D28D9','#A855F7'];
+  const SQFT_STOPS = [1200,1500,1800,2100,2400,2700,3000];
   const HOME_COLOR_VIEWS = {
     sqft: {
       title: 'Living Area (sqft)',
-      bins: [
-        { min: 0, max: 1201, label: '1,200 or less' },
-        { min: 1201, max: 1501, label: '1,201–1,500' },
-        { min: 1501, max: 1801, label: '1,501–1,800' },
-        { min: 1801, max: 2101, label: '1,801–2,100' },
-        { min: 2101, max: 2401, label: '2,101–2,400' },
-        { min: 2401, max: 2701, label: '2,401–2,700' },
-        { min: 2701, max: 3001, label: '2,701–3,000' },
-        { min: 3001, max: 3501, label: '3,001–3,500' },
-        { min: 3501, max: 4001, label: '3,501–4,000' },
-        { min: 4001, max: 5001, label: '4,001–5,000' },
-        { min: 5001, max: Infinity, label: '5,001+' }
-      ],
+      legend: SQFT_STOPS.map((sqft, index) => ({
+        color: `rgb(${SQFT_COLORS[index].join(',')})`,
+        label: index === 0 ? '1,200 or less' : index === SQFT_STOPS.length - 1 ? '3,000+' : sqft.toLocaleString('en-US')
+      })),
       metric: row => Number(row[2])
     },
     price: {
       title: 'Sales Price',
-      bins: Array.from({ length: 11 }, (_, i) => ({
-        min: i * 100000,
-        max: i === 10 ? Infinity : (i + 1) * 100000,
-        label: i === 0 ? '< $100k' : i === 10 ? '$1M+' : `$${i * 100}k–$${(i + 1) * 100}k`
-      })),
+      bins: [
+        { min: 0, max: 100000, label: '< $100k' },
+        { min: 100000, max: 200000, label: '$100k - $200k' },
+        { min: 200000, max: 250000, label: '$200k - $250k' },
+        { min: 250000, max: 300000, label: '$250k - $300k' },
+        { min: 300000, max: 350000, label: '$300k - $350k' },
+        { min: 350000, max: 450000, label: '$350k - $450k' },
+        { min: 450000, max: 550000, label: '$450k - $550k' },
+        { min: 550000, max: 750000, label: '$550k - $750k' },
+        { min: 750000, max: Infinity, label: '$750k +' }
+      ],
+      colors: PRICE_COLORS,
       metric: row => Number(row[12])
     },
     psf: {
-      title: '$/SF (Dollars per Square Foot)',
-      bins: Array.from({ length: 11 }, (_, i) => ({
-        min: i * 100,
-        max: i === 10 ? Infinity : (i + 1) * 100,
-        label: i === 0 ? '< $100' : i === 10 ? '$1,000+' : `$${i * 100}–$${(i + 1) * 100}`
-      })),
+      title: '$/SF',
+      bins: [
+        { min: 0, max: 100, label: '$100' },
+        { min: 100, max: 125, label: '$125' },
+        { min: 125, max: 150, label: '$150' },
+        { min: 150, max: 175, label: '$175' },
+        { min: 175, max: 200, label: '$200' },
+        { min: 200, max: 225, label: '$225' },
+        { min: 225, max: 300, label: '$250' },
+        { min: 300, max: Infinity, label: '$300+' }
+      ],
+      colors: PSF_COLORS,
       metric: row => Number(row[12]) / Number(row[2])
     }
   };
+
+  function colorForSize(sqft) {
+    const numericSqft = Number(sqft);
+    if (!Number.isFinite(numericSqft) || numericSqft <= 0) return NO_DATA_COLOR;
+    const stops = SQFT_STOPS;
+    if (numericSqft <= stops[0]) return `rgb(${SQFT_COLORS[0].join(',')})`;
+    if (numericSqft >= stops[stops.length - 1]) return `rgb(${SQFT_COLORS[SQFT_COLORS.length - 1].join(',')})`;
+    let index = 0;
+    while (index < stops.length - 1 && numericSqft > stops[index + 1]) index++;
+    const proportion = (numericSqft - stops[index]) / (stops[index + 1] - stops[index]);
+    const blended = SQFT_COLORS[index].map((channel, i) =>
+      Math.round(channel + (SQFT_COLORS[index + 1][i] - channel) * proportion));
+    return `rgb(${blended.join(',')})`;
+  }
 
   function selectedHomeColorMode() {
     return document.querySelector('input[name="homeViewerColorMode"]:checked')?.value || 'sqft';
@@ -9526,18 +9547,22 @@ function bindUI() {
   }
 
   function colorForHomeRow(row, mode = selectedHomeColorMode()) {
+    if (mode === 'sqft') return colorForSize(row[2]);
     const metric = homeMetricForRow(row, mode);
     if (metric === null) return NO_DATA_COLOR;
-    const bins = HOME_COLOR_VIEWS[mode].bins;
-    const index = bins.findIndex(bin => metric >= bin.min && metric < bin.max);
-    return ROYGBIV[index < 0 ? bins.length - 1 : index];
+    const view = HOME_COLOR_VIEWS[mode];
+    const index = view.bins.findIndex(bin => metric >= bin.min && metric < bin.max);
+    return view.colors[index < 0 ? view.bins.length - 1 : index];
   }
 
   window.scopeHomeSizeLegendHtml = () => {
     const mode = selectedHomeColorMode();
     const view = HOME_COLOR_VIEWS[mode] || HOME_COLOR_VIEWS.sqft;
-    const rows = view.bins.map((bin, index) =>
-      `<div class="legend-row"><i class="legend-swatch home-size-legend-swatch" aria-hidden="true" style="background:${ROYGBIV[index]}"></i><span>${bin.label}</span></div>`
+    const entries = mode === 'sqft'
+      ? view.legend
+      : view.bins.map((bin, index) => ({ label: bin.label, color: view.colors[index] }));
+    const rows = entries.map(entry =>
+      `<div class="legend-row"><i class="legend-swatch home-size-legend-swatch" aria-hidden="true" style="background:${entry.color}"></i><span>${entry.label}</span></div>`
     ).join('');
     return `<b>Home Viewer</b><div class="legend-subtitle">${view.title}</div>${rows}<div class="legend-row"><i class="legend-swatch home-size-legend-swatch" aria-hidden="true" style="background:${NO_DATA_COLOR}"></i><span>No data</span></div>`;
   };
