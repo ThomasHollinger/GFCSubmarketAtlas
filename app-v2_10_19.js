@@ -9575,6 +9575,17 @@ function bindUI() {
     })).sort((a, b) => b.min - a.min);
     const years = rangeInputs('year');
     const sizes = rangeInputs('sqft');
+    const filterToggleButtons = Array.from(details.querySelectorAll('[data-home-filter-toggle]'));
+    function syncFilterToggleButtons() {
+      for (const button of filterToggleButtons) {
+        const ranges = button.dataset.homeFilterToggle === 'year' ? years : sizes;
+        const allSelected = ranges.length > 0 && ranges.every(range => range.input.checked);
+        const action = allSelected ? 'Deselect' : 'Select';
+        const filterName = button.dataset.homeFilterToggle === 'year' ? 'Year Built' : 'Square Footage';
+        button.textContent = `${action} All`;
+        button.setAttribute('aria-label', `${action} all ${filterName} options`);
+      }
+    }
     function inCheckedRange(value, ranges) {
       if (!ranges.length) return true;
       const range = ranges.find(range => value >= range.min);
@@ -9693,11 +9704,23 @@ function bindUI() {
       }, 130);
     }
     toggle.addEventListener('change', refresh);
+    details.addEventListener('click', event => {
+      const button = event.target.closest('[data-home-filter-toggle]');
+      if (!button || !details.contains(button)) return;
+      const ranges = button.dataset.homeFilterToggle === 'year' ? years : sizes;
+      if (!ranges.length) return;
+      const shouldSelectAll = !ranges.every(range => range.input.checked);
+      ranges.forEach(range => { range.input.checked = shouldSelectAll; });
+      syncFilterToggleButtons();
+      refresh();
+    });
     details.addEventListener('change', event => {
       if (event.target === mobile && mobile.checked && mobileOnly) mobileOnly.checked = false;
       if (event.target === mobileOnly && mobileOnly.checked) mobile.checked = false;
+      syncFilterToggleButtons();
       refresh();
     });
+    syncFilterToggleButtons();
     map.on('moveend', () => { if (toggle.checked) refresh(); });
     refresh();
     return true;

@@ -178,6 +178,10 @@
     .home-size-details label{display:flex;align-items:center;gap:5px;margin:7px 0}
     .home-size-filters{min-width:0;margin:9px 0 0;padding:0;border:0}
     .home-size-filters legend{padding:0;font-weight:800;color:#17385f}
+    .home-size-filter-actions{display:flex;justify-content:flex-end;margin:2px 0 3px}
+    .home-size-filter-toggle{border:1px solid #cbd5e1;border-radius:4px;background:#fff;color:#17385f;padding:3px 7px;font:700 11px Arial,sans-serif;cursor:pointer}
+    .home-size-filter-toggle:hover{background:#f1f5f9}
+    .home-size-filter-toggle:focus-visible{outline:2px solid #005daa;outline-offset:2px}
     .home-size-filters label{margin:3px 0}
     .legend .home-size-legend-swatch{border-radius:50%}
     .legend.home-viewer-legend{zoom:1.5}
@@ -395,6 +399,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
           <div>Florida • homes built in 2000 or later</div>
           <fieldset class="home-size-filters">
             <legend>Year Built</legend>
+            <div class="home-size-filter-actions"><button type="button" class="home-size-filter-toggle" data-home-filter-toggle="year" aria-label="Deselect all Year Built options">Deselect All</button></div>
             <label><input type="checkbox" data-home-year="2000" checked> 2000 – 2009</label>
             <label><input type="checkbox" data-home-year="2010" checked> 2010 – 2019</label>
             <label><input type="checkbox" data-home-year="2020" checked> 2020</label>
@@ -408,6 +413,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
           </fieldset>
           <fieldset class="home-size-filters">
             <legend>Square Footage</legend>
+            <div class="home-size-filter-actions"><button type="button" class="home-size-filter-toggle" data-home-filter-toggle="sqft" aria-label="Deselect all Square Footage options">Deselect All</button></div>
             <label><input type="checkbox" data-home-sqft="0" checked> 1,200 or less</label>
             <label><input type="checkbox" data-home-sqft="1201" checked> 1,201 – 1,400</label>
             <label><input type="checkbox" data-home-sqft="1401" checked> 1,401 – 1,600</label>
