@@ -9597,6 +9597,13 @@ function bindUI() {
     return amount.toLocaleString('en-US', { maximumFractionDigits: decimals });
   }
 
+  function formatHomePricePerSquareFoot(price, squareFeet) {
+    const amount = Number(price);
+    const area = Number(squareFeet);
+    if (!Number.isFinite(amount) || amount <= 0 || !Number.isFinite(area) || area <= 0) return 'Not available';
+    return `$${(amount / area).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
   function formatSchool(name, grade) {
     const school = String(name || '').trim();
     if (!school) return 'Not available';
@@ -9612,6 +9619,7 @@ function bindUI() {
       ['Address', address || 'Not available'],
       ['Square Footage', formatHomeNumber(sqft, 0)],
       ['Last Sale Price', formatHomeCurrency(row[12])],
+      ['$/SF', formatHomePricePerSquareFoot(row[12], sqft)],
       ['Last Sale Date', homePopupValue(row[11])],
       ['Year Built', homePopupValue(year)],
       ['Bed', formatHomeNumber(row[13], 1)],
