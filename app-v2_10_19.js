@@ -9499,22 +9499,58 @@ function bindUI() {
     }).join('') + '<small>Colors blend between sizes</small>';
 
   function fullAddressForHome(row) {
-    const [, , , , , address, city, zip, , state] = row;
-    const locality = [city, state, String(zip || '').replace(/\.0$/, '')].filter(Boolean).join(' ');
-    return [address, locality].filter(Boolean).join(', ');
+    const address = row[5];
+    const city = row[6];
+    const zip = String(row[7] || '').replace(/\.0$/, '');
+    const stateCode = row[9];
+    return [address, city, stateCode, zip].filter(Boolean).join(', ');
+  }
+
+  function homePopupValue(value) {
+    return value === null || value === undefined || value === '' ? 'Not available' : value;
+  }
+
+  function formatHomeCurrency(value) {
+    const amount = Number(value);
+    if (!Number.isFinite(amount) || amount <= 0) return 'Not available';
+    return `$${Math.round(amount).toLocaleString('en-US')}`;
+  }
+
+  function formatHomeNumber(value, decimals = 1) {
+    if (value === null || value === undefined || value === '') return 'Not available';
+    const amount = Number(value);
+    if (!Number.isFinite(amount)) return String(value);
+    return amount.toLocaleString('en-US', { maximumFractionDigits: decimals });
+  }
+
+  function formatSchool(name, grade) {
+    const school = String(name || '').trim();
+    if (!school) return 'Not available';
+    const rating = Number(grade);
+    return Number.isFinite(rating) && rating > 0 ? `${school} (${formatHomeNumber(rating, 1)})` : school;
   }
 
   function popupForHome(row, dot) {
     const [lat, lon, sqft, year] = row;
     const address = fullAddressForHome(row);
     const card = document.createElement('div');
-    for (const [label, value] of [
+    const fields = [
       ['Address', address || 'Not available'],
-      ['Square Footage', `${sqft.toLocaleString('en-US')} sqft`],
-      ['Year Built', year || 'Not available'],
-      ['Property Type', row[10] || 'Not available'],
-      ['Last Market Sale', row[11] || 'Not available']
-    ]) {
+      ['Square Footage', formatHomeNumber(sqft, 0)],
+      ['Last Sale Price', formatHomeCurrency(row[12])],
+      ['Last Sale Date', homePopupValue(row[11])],
+      ['Year Built', homePopupValue(year)],
+      ['Bed', formatHomeNumber(row[13], 1)],
+      ['Bath', formatHomeNumber(row[14], 2)],
+      ['Home Type', homePopupValue(row[10])],
+      ['Subdivision', homePopupValue(row[15])],
+      ['First Recorded Seller', homePopupValue(row[16])],
+      ['Elementary', formatSchool(row[17], row[18])],
+      ['Middle', formatSchool(row[19], row[20])],
+      ['High', formatSchool(row[21], row[22])],
+      ['Overall School Grade', row[23] === null || row[23] === undefined ? 'Not available' : formatHomeNumber(row[23], 1)]
+    ];
+    for (const [label, value] of fields) {
       const element = document.createElement('div');
       const heading = document.createElement('strong');
       heading.textContent = `${label}: `;
