@@ -9471,10 +9471,10 @@ function bindUI() {
 
 // Keep the Home Viewer layer with the authenticated app so there is no separate
 // script path or version to synchronize when deploying to GitHub Pages.
-/* SCOPE: viewport-loaded residential parcel points, 2026 Florida assessment roll. */
+/* SCOPE: viewport-loaded, latest Zonda Market transaction per residential parcel in mapped Florida and Alabama submarkets. */
 (() => {
   'use strict';
-  const ROOT = 'data/home-size-2026';
+  const ROOT = 'data/home-size-zonda';
   const MIN_ZOOM = 14;
   const MIN_SQFT = 1200;
   const SQFT_STEP = 300;
@@ -9499,8 +9499,8 @@ function bindUI() {
     }).join('') + '<small>Colors blend between sizes</small>';
 
   function fullAddressForHome(row) {
-    const [, , , , , address, city, zip] = row;
-    const locality = [city, String(zip || '').replace(/\.0$/, '')].filter(Boolean).join(' ');
+    const [, , , , , address, city, zip, , state] = row;
+    const locality = [city, state, String(zip || '').replace(/\.0$/, '')].filter(Boolean).join(' ');
     return [address, locality].filter(Boolean).join(', ');
   }
 
@@ -9511,7 +9511,9 @@ function bindUI() {
     for (const [label, value] of [
       ['Address', address || 'Not available'],
       ['Square Footage', `${sqft.toLocaleString('en-US')} sqft`],
-      ['Year Built', year || 'Not available']
+      ['Year Built', year || 'Not available'],
+      ['Property Type', row[10] || 'Not available'],
+      ['Last Market Sale', row[11] || 'Not available']
     ]) {
       const element = document.createElement('div');
       const heading = document.createElement('strong');
@@ -9565,10 +9567,10 @@ function bindUI() {
     const toggle = document.getElementById('toggleHomeSize');
     if (!toggle || !map) return false;
     const details = document.getElementById('homeSizeDetails');
-    const mobile = document.getElementById('includeHomeSizeMobile');
-    const mobileOnly = document.getElementById('onlyHomeSizeMobile');
+    const includeTownhomeCondo = document.getElementById('includeHomeSizeTownhomeCondo');
+    const townhomeCondoOnly = document.getElementById('onlyHomeSizeTownhomeCondo');
     const status = document.getElementById('homeSizeStatus');
-    if (!details || !mobile || !status) return false;
+    if (!details || !includeTownhomeCondo || !status) return false;
     const rangeInputs = key => Array.from(details.querySelectorAll(`[data-home-${key}]`), input => ({
       input, min: Number(input.dataset[key === 'year' ? 'homeYear' : 'homeSqft']),
       max: Number(input.dataset.homeRangeMax ?? Infinity)
@@ -9674,8 +9676,8 @@ function bindUI() {
           for (const result of results) {
             if (result.status !== 'fulfilled') { failed++; continue; }
             for (const row of result.value) {
-              const [lat, lon, sqft, year, isMobile] = row;
-              if (mobileOnly?.checked ? !isMobile : isMobile && !mobile.checked) continue;
+              const [lat, lon, sqft, year, isTownhomeOrCondo] = row;
+              if (townhomeCondoOnly?.checked ? !isTownhomeOrCondo : isTownhomeOrCondo && !includeTownhomeCondo.checked) continue;
               if (!inCheckedRange(year, years) || !inCheckedRange(sqft, sizes) || !bounds.contains([lat, lon])) continue;
               const dot = L.circleMarker([lat, lon], {
                 renderer, radius: map.getZoom() >= 17 ? 5 : 4, bubblingMouseEvents: false,
@@ -9694,7 +9696,7 @@ function bindUI() {
           }
           status.textContent = failed
             ? `${count.toLocaleString()} shown • some data unavailable`
-            : count ? `${count.toLocaleString()} homes in view` : 'No matching Florida homes in view.';
+            : count ? `${count.toLocaleString()} homes in view` : 'No matching homes in view.';
         } catch (error) {
           if (job !== version) return;
           circles.clearLayers();
@@ -9715,8 +9717,8 @@ function bindUI() {
       refresh();
     });
     details.addEventListener('change', event => {
-      if (event.target === mobile && mobile.checked && mobileOnly) mobileOnly.checked = false;
-      if (event.target === mobileOnly && mobileOnly.checked) mobile.checked = false;
+      if (event.target === includeTownhomeCondo && includeTownhomeCondo.checked && townhomeCondoOnly) townhomeCondoOnly.checked = false;
+      if (event.target === townhomeCondoOnly && townhomeCondoOnly.checked) includeTownhomeCondo.checked = false;
       syncFilterToggleButtons();
       refresh();
     });

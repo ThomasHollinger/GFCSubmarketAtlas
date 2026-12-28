@@ -395,8 +395,8 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
         </div>
         <label class="check"><input type="checkbox" id="toggleHomeSize" aria-controls="homeSizeDetails"> Home Viewer</label>
         <div id="homeSizeDetails" class="home-size-details" hidden>
-          <strong>Assessor-Reported Living Area</strong>
-          <div>Florida • homes built in 2000 or later</div>
+          <strong>Zonda Market Transaction Data</strong>
+          <div>Florida &amp; Alabama • market transactions for homes built in 2000 or later</div>
           <fieldset class="home-size-filters">
             <legend>Year Built</legend>
             <div class="home-size-filter-actions"><button type="button" class="home-size-filter-toggle" data-home-filter-toggle="year" aria-label="Deselect all Year Built options">Deselect All</button></div>
@@ -424,8 +424,8 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
             <label><input type="checkbox" data-home-sqft="2501" checked> 2,501 – 3,000</label>
             <label><input type="checkbox" data-home-sqft="3001" checked> 3,001+</label>
           </fieldset>
-          <label><input type="checkbox" id="includeHomeSizeMobile"> Include Mobile Homes</label>
-          <label><input type="checkbox" id="onlyHomeSizeMobile"> Mobile Homes Only</label>
+          <label><input type="checkbox" id="includeHomeSizeTownhomeCondo"> Include Townhomes and Condos</label>
+          <label><input type="checkbox" id="onlyHomeSizeTownhomeCondo"> Townhomes and Condos Only</label>
           <div id="homeSizeStatus" role="status"></div>
         </div>
         <div class="new-deals-panel">
@@ -732,7 +732,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=all-basemap-overlays-1';
+      script.src = 'app-v2_10_19.js?v=zonda-home-viewer-20261228';
       script.onerror = () => {
         document.getElementById('statusText').textContent = 'Could not load the SCOPE map. Refresh to try again.';
       };
