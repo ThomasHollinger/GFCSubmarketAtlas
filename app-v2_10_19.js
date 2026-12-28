@@ -9719,7 +9719,13 @@ function bindUI() {
                 renderer, radius: map.getZoom() >= 17 ? 5 : 4, bubblingMouseEvents: false,
                 color: '#172033', weight: 0.8, fillColor: colorForSize(sqft), fillOpacity: 0.92
               });
-              dot.bindPopup(() => popupForHome(row, dot), { autoPan: false, maxWidth: 285 });
+              dot.bindPopup(() => popupForHome(row, dot), {
+                autoPan: true,
+                autoPanPadding: [24, 24],
+                className: 'home-size-popup',
+                minWidth: Math.min(420, Math.max(0, map.getSize().x - 60)),
+                maxWidth: Math.max(280, Math.min(520, map.getSize().x - 60))
+              });
               dot.on('click', event => {
                 if (!state.directions.active) return;
                 L.DomEvent.stopPropagation(event);
