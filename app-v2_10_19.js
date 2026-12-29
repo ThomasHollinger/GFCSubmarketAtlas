@@ -9474,11 +9474,11 @@ function bindUI() {
 /* SCOPE: viewport-loaded, latest Zonda Market transaction per residential parcel in mapped Florida and Alabama submarkets. */
 (() => {
   'use strict';
-  const ROOT = 'data/home-size-zonda-expanded';
+  const ROOT = 'data/home-size-zonda-before-2000';
   const MIN_ZOOM = 14;
   const NO_DATA_COLOR = '#9CA3AF';
   const SQFT_COLORS = [[220,38,38],[249,115,22],[250,204,21],[34,197,94],[37,99,235],[67,56,202],[168,85,247]];
-  const PRICE_COLORS = ['#DC2626','#F97316','#FACC15','#22C55E','#2563EB','#4338CA','#6D28D9','#9333EA','#A855F7'];
+  const PRICE_COLORS = ['#D7191C','#E85D04','#F48C06','#F6BD16','#F9E547','#A7C957','#55A630','#2A9D8F','#277DA1'];
   const PSF_COLORS = ['#DC2626','#F97316','#FACC15','#22C55E','#2563EB','#4338CA','#6D28D9','#A855F7'];
   const SQFT_STOPS = [1200,1500,1800,2100,2400,2700,3000];
   const HOME_COLOR_VIEWS = {

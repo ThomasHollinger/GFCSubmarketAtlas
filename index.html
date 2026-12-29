@@ -182,6 +182,8 @@
     .home-size-filters{min-width:0;margin:9px 0 0;padding:0;border:0}
     .home-size-filters legend{padding:0;font-weight:800;color:#17385f}
     .home-size-filter-actions{display:flex;justify-content:flex-end;margin:2px 0 3px}
+    .home-year-filter-actions{justify-content:space-between;align-items:center}
+    .home-year-filter-actions .home-size-before-2000{display:flex;align-items:center;gap:5px;margin:0}
     .home-size-filter-toggle{border:1px solid #cbd5e1;border-radius:4px;background:#fff;color:#17385f;padding:3px 7px;font:700 11px Arial,sans-serif;cursor:pointer}
     .home-size-filter-toggle:hover{background:#f1f5f9}
     .home-size-filter-toggle:focus-visible{outline:2px solid #005daa;outline-offset:2px}
@@ -408,7 +410,10 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
           </fieldset>
           <fieldset class="home-size-filters">
             <legend>Year Built</legend>
-            <div class="home-size-filter-actions"><button type="button" class="home-size-filter-toggle" data-home-filter-toggle="year" aria-label="Deselect all Year Built options">Deselect All</button></div>
+            <div class="home-size-filter-actions home-year-filter-actions">
+              <label class="home-size-before-2000"><input type="checkbox" data-home-year="0" data-home-range-max="1999" checked> Before 2000</label>
+              <button type="button" class="home-size-filter-toggle" data-home-filter-toggle="year" aria-label="Deselect all Year Built options">Deselect All</button>
+            </div>
             <label><input type="checkbox" data-home-year="2000" checked> 2000 – 2009</label>
             <label><input type="checkbox" data-home-year="2010" checked> 2010 – 2019</label>
             <label><input type="checkbox" data-home-year="2020" checked> 2020</label>
@@ -741,7 +746,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=zonda-expanded-home-viewer-20261229';
+      script.src = 'app-v2_10_19.js?v=zonda-home-viewer-pre2000-price-ramp-20261229';
       script.onerror = () => {
         document.getElementById('statusText').textContent = 'Could not load the SCOPE map. Refresh to try again.';
       };
