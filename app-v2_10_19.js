@@ -9475,7 +9475,7 @@ function bindUI() {
 (() => {
   'use strict';
   const ROOT = 'data/home-size-zonda-before-2000';
-  const MIN_ZOOM = 12;
+  const MIN_ZOOM = 11;
   const NO_DATA_COLOR = '#9CA3AF';
   const SQFT_COLORS = [[220,38,38],[249,115,22],[250,204,21],[34,197,94],[37,99,235],[67,56,202],[168,85,247]];
   const PRICE_COLORS = ['#D7191C','#E85D04','#F48C06','#F6BD16','#F9E547','#A7C957','#55A630','#2A9D8F','#277DA1'];
