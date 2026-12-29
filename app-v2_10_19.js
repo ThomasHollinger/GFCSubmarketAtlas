@@ -9884,8 +9884,9 @@ function bindUI() {
 
     function restoreDrawingMode() {
       map.off('mousedown', onCircleMouseDown);
-      map.off('mousemove', onCircleMouseMove);
-      map.off('mouseup', onCircleMouseUp);
+      document.removeEventListener('pointermove', onCirclePointerMove, true);
+      document.removeEventListener('pointerup', onCirclePointerUp, true);
+      document.removeEventListener('pointercancel', onCirclePointerUp, true);
       map.off('click', onPolygonMapClick);
       map.off('dblclick', onPolygonDoubleClick);
       setMapDrawingInteractions(true);
@@ -9981,25 +9982,37 @@ function bindUI() {
     function onCircleMouseDown(event) {
       if (drawMode !== 'circle' || !event.latlng) return;
       if (event.originalEvent && event.originalEvent.button !== undefined && event.originalEvent.button !== 0) return;
+      if (event.originalEvent) event.originalEvent.preventDefault();
       if (shapeLayer && map.hasLayer(shapeLayer)) map.removeLayer(shapeLayer);
       circleStartLatLng = event.latlng;
       shapeLayer = L.circle(circleStartLatLng, {radius: 1, color: '#005daa', weight: 2, fillColor: '#005daa', fillOpacity: 0.10, pane: 'scopeHomeAnalysisPane', interactive: false}).addTo(map);
-      shapeTooltip = shapeLayer.bindTooltip('Radius: 0.00 mi', {permanent: true, direction: 'center', className: 'home-analysis-measure'}).openTooltip();
+      shapeLayer.bindTooltip('Radius: 0.00 mi', {permanent: true, direction: 'center', className: 'home-analysis-measure'}).openTooltip();
+      shapeTooltip = shapeLayer.getTooltip();
+      document.addEventListener('pointermove', onCirclePointerMove, true);
+      document.addEventListener('pointerup', onCirclePointerUp, true);
+      document.addEventListener('pointercancel', onCirclePointerUp, true);
     }
 
-    function onCircleMouseMove(event) {
-      if (drawMode !== 'circle' || !shapeLayer || !circleStartLatLng || !event.latlng) return;
-      shapeLayer.setRadius(Math.max(1, circleStartLatLng.distanceTo(event.latlng)));
+    function onCirclePointerMove(event) {
+      if (drawMode !== 'circle' || !shapeLayer || !circleStartLatLng) return;
+      const current = map.mouseEventToLatLng(event);
+      const radius = Math.max(1, circleStartLatLng.distanceTo(current));
+      shapeLayer.setRadius(radius);
       updateShapeMeasurement();
+      event.preventDefault();
     }
 
-    function onCircleMouseUp() {
+    function onCirclePointerUp(event) {
       if (drawMode !== 'circle' || !shapeLayer) return;
+      event?.preventDefault?.();
       if (shapeLayer.getRadius() < 15) {
         if (map.hasLayer(shapeLayer)) map.removeLayer(shapeLayer);
         shapeLayer = null;
         shapeTooltip = null;
-        setAnalysisStatus('Drag on the map to draw a circle with a measurable radius.');
+        document.removeEventListener('pointermove', onCirclePointerMove, true);
+        document.removeEventListener('pointerup', onCirclePointerUp, true);
+        document.removeEventListener('pointercancel', onCirclePointerUp, true);
+        setAnalysisStatus('Drag farther on the map to set a measurable circle radius.');
         return;
       }
       finishCircleDrawing();
@@ -10061,8 +10074,6 @@ function bindUI() {
       drawMode = 'circle';
       setMapDrawingInteractions(false);
       map.on('mousedown', onCircleMouseDown);
-      map.on('mousemove', onCircleMouseMove);
-      map.on('mouseup', onCircleMouseUp);
       updateProductAnalysisControls();
       setAnalysisStatus('Click and drag on the map to set the circle center and radius.');
     }
