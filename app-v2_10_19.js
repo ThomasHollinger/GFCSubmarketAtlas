@@ -9474,7 +9474,7 @@ function bindUI() {
 /* SCOPE: viewport-loaded, latest Zonda Market transaction per residential parcel in mapped Florida and Alabama submarkets. */
 (() => {
   'use strict';
-  const ROOT = 'data/home-size-zonda';
+  const ROOT = 'data/home-size-zonda-expanded';
   const MIN_ZOOM = 14;
   const NO_DATA_COLOR = '#9CA3AF';
   const SQFT_COLORS = [[220,38,38],[249,115,22],[250,204,21],[34,197,94],[37,99,235],[67,56,202],[168,85,247]];
@@ -9796,7 +9796,8 @@ function bindUI() {
             for (const row of result.value) {
               const [lat, lon, sqft, year, isTownhomeOrCondo] = row;
               if (townhomeCondoOnly?.checked ? !isTownhomeOrCondo : isTownhomeOrCondo && !includeTownhomeCondo.checked) continue;
-              if (!inCheckedRange(year, years) || !inCheckedRange(sqft, sizes) || !bounds.contains([lat, lon])) continue;
+              const hasSquareFootage = sqft !== null && sqft !== undefined && Number.isFinite(Number(sqft)) && Number(sqft) > 0;
+              if (!inCheckedRange(year, years) || (hasSquareFootage && !inCheckedRange(sqft, sizes)) || !bounds.contains([lat, lon])) continue;
               const dot = L.circleMarker([lat, lon], {
                 renderer, radius: map.getZoom() >= 17 ? 5 : 4, bubblingMouseEvents: false,
                 color: '#172033', weight: 0.8, fillColor: colorForHomeRow(row), fillOpacity: 0.92
