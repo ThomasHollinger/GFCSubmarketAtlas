@@ -10340,11 +10340,14 @@ function bindUI() {
       refresh();
     });
     if (productAnalysisSection) productAnalysisSection.hidden = !toggle.checked;
-    productAnalysisButton?.addEventListener('click', () => {
-      if (!productAnalysisTools) return;
-      const opening = productAnalysisTools.hidden;
-      productAnalysisTools.hidden = !opening;
-      productAnalysisButton.setAttribute('aria-expanded', String(opening));
+    const toggleProductAnalysisMenu = event => {
+      const button = event.target?.closest?.('#homeProductAnalysisBtn');
+      if (!button || !productAnalysisTools || !productAnalysisSection?.contains(button)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      const opening = productAnalysisTools.hasAttribute('hidden');
+      productAnalysisTools.toggleAttribute('hidden', !opening);
+      button.setAttribute('aria-expanded', String(opening));
       if (opening) {
         setAnalysisStatus(map.getZoom() < MIN_ZOOM
           ? 'Zoom in to at least level 11 to draw a product-analysis shape.'
@@ -10354,7 +10357,9 @@ function bindUI() {
         closeAnalysisModal();
         setAnalysisStatus('Product Analysis is off. Click the button to show the analysis options.');
       }
-    });
+    };
+    // Capture at the document level so a host-page/sidebar re-render cannot detach the click behavior.
+    document.addEventListener('click', toggleProductAnalysisMenu, true);
     details.addEventListener('click', event => {
       const button = event.target.closest('[data-home-filter-toggle]');
       if (!button || !details.contains(button)) return;
