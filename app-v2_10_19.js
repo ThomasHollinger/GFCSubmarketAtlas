@@ -9690,7 +9690,8 @@ function bindUI() {
     const status = document.getElementById('homeSizeStatus');
     const productAnalysisSection = document.getElementById('homeProductAnalysisSection');
     const productAnalysisButton = document.getElementById('homeProductAnalysisBtn');
-    if (!details || !includeTownhomeCondo || !status) return false;
+    const productAnalysisTools = document.getElementById('homeProductAnalysisTools');
+    if (!details || !includeTownhomeCondo || !status || !productAnalysisSection || !productAnalysisButton || !productAnalysisTools) return false;
     const rangeInputs = key => Array.from(details.querySelectorAll(`[data-home-${key}]`), input => ({
       input, min: Number(input.dataset[key === 'year' ? 'homeYear' : 'homeSqft']),
       max: Number(input.dataset.homeRangeMax ?? Infinity)
@@ -9732,7 +9733,6 @@ function bindUI() {
     let savedMapInteractionState = null;
     let circleStartLatLng = null;
     let polygonPreviewLayer = null;
-    const productAnalysisTools = document.getElementById('homeProductAnalysisTools');
     const productAnalysisStatus = document.getElementById('homeProductAnalysisStatus');
     const finishPolygonButton = document.getElementById('homeProductFinishPolygon');
     const cancelShapeButton = document.getElementById('homeProductCancelShape');
