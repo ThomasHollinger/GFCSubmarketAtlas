@@ -9688,6 +9688,8 @@ function bindUI() {
     const includeTownhomeCondo = document.getElementById('includeHomeSizeTownhomeCondo');
     const townhomeCondoOnly = document.getElementById('onlyHomeSizeTownhomeCondo');
     const status = document.getElementById('homeSizeStatus');
+    const productAnalysisSection = document.getElementById('homeProductAnalysisSection');
+    const productAnalysisButton = document.getElementById('homeProductAnalysisBtn');
     if (!details || !includeTownhomeCondo || !status) return false;
     const rangeInputs = key => Array.from(details.querySelectorAll(`[data-home-${key}]`), input => ({
       input, min: Number(input.dataset[key === 'year' ? 'homeYear' : 'homeSqft']),
@@ -9730,8 +9732,6 @@ function bindUI() {
     let savedMapInteractionState = null;
     let circleStartLatLng = null;
     let polygonPreviewLayer = null;
-    const productAnalysisSection = document.getElementById('homeProductAnalysisSection');
-    const productAnalysisButton = document.getElementById('homeProductAnalysisBtn');
     const productAnalysisTools = document.getElementById('homeProductAnalysisTools');
     const productAnalysisStatus = document.getElementById('homeProductAnalysisStatus');
     const finishPolygonButton = document.getElementById('homeProductFinishPolygon');
@@ -10230,23 +10230,19 @@ function bindUI() {
     map.getPane('scopeHomeAnalysisPane').style.zIndex = 630;
     map.getPane('scopeHomeAnalysisPane').style.pointerEvents = 'none';
 
-    productAnalysisButton?.addEventListener('click', () => {
-      const opening = productAnalysisTools.hidden;
-      if (opening) {
-        productAnalysisTools.hidden = false;
-        productAnalysisButton.setAttribute('aria-expanded', 'true');
-        if (map.getZoom() < MIN_ZOOM) {
-          setAnalysisStatus('Zoom in to at least level 11 to draw a product-analysis shape.');
-        } else {
-          setAnalysisStatus('Choose Draw a Circle or Custom Polygon.');
-        }
+    document.getElementById('homeProductAnalysisBtn')?.addEventListener('click', () => {
+      if (!toggle.checked) {
+        setAnalysisStatus('Turn on Home Viewer before starting Product Analysis.');
+        productAnalysisTools.hidden=false;
         return;
       }
-      productAnalysisTools.hidden = true;
-      productAnalysisButton.setAttribute('aria-expanded', 'false');
-      if (drawMode || analysisShape) cancelProductShape();
-      closeAnalysisModal();
-      setAnalysisStatus('Product Analysis is off. Click the button to show the analysis options.');
+      if (map.getZoom() < MIN_ZOOM) {
+        setAnalysisStatus('Zoom in to at least level 11 to draw a product-analysis shape.');
+        productAnalysisTools.hidden=false;
+        return;
+      }
+      productAnalysisTools.hidden=!productAnalysisTools.hidden;
+      if (!productAnalysisTools.hidden) setAnalysisStatus('Choose Draw a Circle or Custom Polygon.');
     });
     document.getElementById('homeProductDrawCircle')?.addEventListener('click', beginCircleDrawing);
     document.getElementById('homeProductDrawPolygon')?.addEventListener('click', beginPolygonDrawing);
@@ -10336,7 +10332,7 @@ function bindUI() {
     toggle.addEventListener('change', () => {
       if (productAnalysisSection) productAnalysisSection.hidden = !toggle.checked;
       if (!toggle.checked) {
-        productAnalysisTools.hidden = true;
+        if (productAnalysisTools) productAnalysisTools.hidden = true;
         productAnalysisButton?.setAttribute('aria-expanded', 'false');
         if (drawMode || analysisShape) cancelProductShape();
         closeAnalysisModal();
@@ -10344,6 +10340,21 @@ function bindUI() {
       refresh();
     });
     if (productAnalysisSection) productAnalysisSection.hidden = !toggle.checked;
+    productAnalysisButton?.addEventListener('click', () => {
+      if (!productAnalysisTools) return;
+      const opening = productAnalysisTools.hidden;
+      productAnalysisTools.hidden = !opening;
+      productAnalysisButton.setAttribute('aria-expanded', String(opening));
+      if (opening) {
+        setAnalysisStatus(map.getZoom() < MIN_ZOOM
+          ? 'Zoom in to at least level 11 to draw a product-analysis shape.'
+          : 'Choose Draw a Circle or Custom Polygon.');
+      } else {
+        if (drawMode || analysisShape) cancelProductShape();
+        closeAnalysisModal();
+        setAnalysisStatus('Product Analysis is off. Click the button to show the analysis options.');
+      }
+    });
     details.addEventListener('click', event => {
       const button = event.target.closest('[data-home-filter-toggle]');
       if (!button || !details.contains(button)) return;
