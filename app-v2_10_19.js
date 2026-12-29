@@ -9733,6 +9733,7 @@ function bindUI() {
     let savedMapInteractionState = null;
     let circleStartLatLng = null;
     let polygonPreviewLayer = null;
+    let analysisRefreshFrame = 0;
     const productAnalysisStatus = document.getElementById('homeProductAnalysisStatus');
     const finishPolygonButton = document.getElementById('homeProductFinishPolygon');
     const cancelShapeButton = document.getElementById('homeProductCancelShape');
@@ -9921,11 +9922,13 @@ function bindUI() {
       circleCenterHandle.on('drag', () => {
         shapeLayer.setLatLng(circleCenterHandle.getLatLng());
         refreshCircleMeasure();
+        scheduleProductAnalysisRefresh();
       });
       circleRadiusHandle.on('drag', () => {
         const radius = circleCenterHandle.getLatLng().distanceTo(circleRadiusHandle.getLatLng());
         shapeLayer.setRadius(Math.max(10, radius));
         refreshCircleMeasure();
+        scheduleProductAnalysisRefresh();
       });
       refreshCircleMeasure();
     }
@@ -9940,6 +9943,7 @@ function bindUI() {
       polygonVertexHandles.forEach((handle, i) => handle.setLatLng(polygonPoints[i]));
       if (polygonMoveHandle && polygonPoints.length >= 3) polygonMoveHandle.setLatLng(polygonCentroid(polygonPoints));
       updateShapeMeasurement();
+      scheduleProductAnalysisRefresh();
     }
 
     function addPolygonEditHandles() {
@@ -10086,6 +10090,11 @@ function bindUI() {
       setAnalysisStatus('Shape cleared. Choose a circle or polygon to begin.');
     }
 
+    window.scopeCloseHomeProductAnalysis = () => {
+      if (drawMode || analysisShape) cancelProductShape();
+      closeAnalysisModal();
+    };
+
     function pointInPolygon(lat, lng, points) {
       let inside = false;
       for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
@@ -10146,6 +10155,15 @@ function bindUI() {
         card.append(row);
       }
       parent.append(card);
+    }
+
+    function scheduleProductAnalysisRefresh() {
+      if (!analysisModal || analysisModal.hidden || !analysisShape || drawMode) return;
+      if (analysisRefreshFrame) cancelAnimationFrame(analysisRefreshFrame);
+      analysisRefreshFrame = requestAnimationFrame(() => {
+        analysisRefreshFrame = 0;
+        if (!analysisModal.hidden && analysisShape && !drawMode) analyzeProducts();
+      });
     }
 
     function analyzeProducts() {
@@ -10332,7 +10350,7 @@ function bindUI() {
     toggle.addEventListener('change', () => {
       if (productAnalysisSection) productAnalysisSection.hidden = !toggle.checked;
       if (!toggle.checked) {
-        if (productAnalysisTools) productAnalysisTools.hidden = true;
+        if (productAnalysisTools) productAnalysisTools.setAttribute('hidden', '');
         productAnalysisButton?.setAttribute('aria-expanded', 'false');
         if (drawMode || analysisShape) cancelProductShape();
         closeAnalysisModal();
@@ -10383,6 +10401,32 @@ function bindUI() {
     return true;
   };
 })();
+
+document.addEventListener('click', event => {
+  const button = event.target?.closest?.('#homeProductAnalysisBtn');
+  if (!button) return;
+  const section = document.getElementById('homeProductAnalysisSection');
+  const tools = document.getElementById('homeProductAnalysisTools');
+  if (!section || section.hidden || !tools) return;
+  event.preventDefault();
+  event.stopPropagation();
+  const opening = tools.hasAttribute('hidden');
+  if (opening) {
+    tools.removeAttribute('hidden');
+    button.setAttribute('aria-expanded', 'true');
+    const status = document.getElementById('homeProductAnalysisStatus');
+    if (status) status.textContent = state.map && state.map.getZoom() < 11
+      ? 'Zoom in to at least level 11 to draw a product-analysis shape.'
+      : 'Choose Draw a Circle or Custom Polygon.';
+  } else {
+    tools.setAttribute('hidden', '');
+    button.setAttribute('aria-expanded', 'false');
+    // If the current Home Viewer initializer is alive, ask it to cancel the old shape/modal.
+    window.scopeCloseHomeProductAnalysis?.();
+    const status = document.getElementById('homeProductAnalysisStatus');
+    if (status) status.textContent = 'Product Analysis is off. Click the button to show the analysis options.';
+  }
+}, true);
 
 initMap();
 bindUI();
