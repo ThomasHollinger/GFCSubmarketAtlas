@@ -191,6 +191,40 @@
     .legend .home-size-legend-swatch{border-radius:50%}
     .legend.home-viewer-legend{zoom:1.5}
     .home-size-popup-actions{margin-top:9px}
+    .home-product-analysis-controls{margin-top:9px;padding-top:8px;border-top:1px solid #dbe7f3}
+    .home-product-analysis-btn,.home-product-analysis-primary,.home-product-analysis-secondary,.home-product-analysis-close{border:0;border-radius:6px;cursor:pointer;font:700 12px Arial,sans-serif}
+    .home-product-analysis-btn,.home-product-analysis-primary{background:#1b2a58;color:#fff;padding:8px 10px}
+    .home-product-analysis-btn{width:100%}
+    .home-product-analysis-primary:disabled{opacity:.48;cursor:not-allowed}
+    .home-product-analysis-secondary{background:#eef2f7;color:#1b2a58;padding:7px 8px;border:1px solid #d5dce6}
+    .home-product-analysis-tools{padding-top:7px}
+    .home-product-analysis-actions{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0}
+    .home-product-analysis-status{font-size:11px;line-height:1.35;color:#475569;padding-top:3px}
+    .home-product-analysis-modal[hidden],.home-product-analysis-tools[hidden]{display:none!important}
+    .home-product-analysis-modal{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;padding:18px}
+    .home-product-analysis-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.48)}
+    .home-product-analysis-dialog{position:relative;z-index:1;width:min(760px,calc(100vw - 28px));max-height:min(88vh,900px);overflow:auto;background:#fff;color:#0a0a0a;border:1px solid #dbe3ec;border-radius:12px;box-shadow:0 18px 55px rgba(15,23,42,.28);padding:18px}
+    .home-product-analysis-dialog-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:1px solid #e5e7eb;padding-bottom:12px;margin-bottom:14px}
+    .home-product-analysis-dialog-header h2{font-size:20px;color:#1b2a58;margin:0 0 4px}
+    .home-product-analysis-dialog-header p{font-size:12px;color:#64748b;margin:0}
+    .home-product-analysis-close{background:transparent;color:#475569;font-size:26px;line-height:1;padding:0 4px}
+    .home-product-analysis-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .home-analysis-card{border:1px solid #e5e7eb;border-radius:9px;padding:12px;min-width:0;background:#fff}
+    .home-analysis-card h3{font-size:14px;color:#1b2a58;margin:0 0 9px}
+    .home-analysis-subtitle{font-size:11px;color:#64748b;margin:-4px 0 8px}
+    .home-analysis-row{display:grid;grid-template-columns:minmax(82px,1fr) minmax(70px,2fr) auto;align-items:center;gap:7px;margin:6px 0;font-size:11px}
+    .home-analysis-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .home-analysis-track{height:9px;border-radius:999px;background:#eef2f7;overflow:hidden}
+    .home-analysis-fill{height:100%;border-radius:999px;background:#005daa}
+    .home-analysis-count{font-weight:700;font-variant-numeric:tabular-nums;min-width:26px;text-align:right}
+    .home-analysis-empty{font-size:12px;color:#64748b;padding:8px 0}
+    .scope-home-analysis-pane{pointer-events:none}
+    .home-analysis-center-handle,.home-analysis-vertex-handle,.home-analysis-radius-handle{background:#fff;border:2px solid #005daa;border-radius:50%;box-shadow:0 1px 4px rgba(0,0,0,.35)}
+    .home-analysis-center-handle{width:14px;height:14px}
+    .home-analysis-vertex-handle{width:11px;height:11px}
+    .home-analysis-radius-handle{width:13px;height:13px;background:#005daa}
+    .leaflet-tooltip.home-analysis-measure{background:#1b2a58;border:0;color:#fff;font:700 11px Arial,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.25)}
+    @media(max-width:620px){.home-product-analysis-results{grid-template-columns:1fr}.home-product-analysis-dialog{padding:14px}.home-analysis-row{grid-template-columns:minmax(74px,1fr) minmax(55px,2fr) auto}}
     .leaflet-popup.home-size-popup .leaflet-popup-content{white-space:nowrap;font-size:11px;line-height:1.25}
     @media (max-width:520px){.leaflet-popup.home-size-popup .leaflet-popup-content{font-size:clamp(8px,2.7vw,10px)}}
     .parcel-dimension-label{background:transparent!important;border:0!important;pointer-events:none!important}
@@ -441,6 +475,31 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
           <label><input type="checkbox" id="includeHomeSizeTownhomeCondo"> Include Townhomes and Condos</label>
           <label><input type="checkbox" id="onlyHomeSizeTownhomeCondo"> Townhomes and Condos Only</label>
           <div id="homeSizeStatus" role="status"></div>
+          <div class="home-product-analysis-controls">
+            <button type="button" id="homeProductAnalysisBtn" class="home-product-analysis-btn">Product Analysis</button>
+            <div id="homeProductAnalysisTools" class="home-product-analysis-tools" hidden>
+              <div class="home-product-analysis-actions">
+                <button type="button" id="homeProductDrawCircle" class="home-product-analysis-secondary">Draw a Circle</button>
+                <button type="button" id="homeProductDrawPolygon" class="home-product-analysis-secondary">Custom Polygon</button>
+              </div>
+              <div class="home-product-analysis-actions">
+                <button type="button" id="homeProductFinishPolygon" class="home-product-analysis-secondary" hidden>Finish Polygon</button>
+                <button type="button" id="homeProductCancelShape" class="home-product-analysis-secondary" hidden>Cancel Shape</button>
+                <button type="button" id="homeProductAnalyze" class="home-product-analysis-primary" disabled>Analyze Products</button>
+              </div>
+              <div id="homeProductAnalysisStatus" class="home-product-analysis-status" role="status">Choose a shape to analyze products.</div>
+            </div>
+          </div>
+        </div>
+        <div id="homeProductAnalysisModal" class="home-product-analysis-modal" role="dialog" aria-modal="true" aria-labelledby="homeProductAnalysisTitle" hidden>
+          <div class="home-product-analysis-backdrop" data-home-analysis-close></div>
+          <section class="home-product-analysis-dialog">
+            <header class="home-product-analysis-dialog-header">
+              <div><h2 id="homeProductAnalysisTitle">Product Analysis</h2><p id="homeProductAnalysisSummary"></p></div>
+              <button type="button" class="home-product-analysis-close" aria-label="Close analysis" data-home-analysis-close>&times;</button>
+            </header>
+            <div id="homeProductAnalysisResults" class="home-product-analysis-results"></div>
+          </section>
         </div>
         <div class="new-deals-panel">
           <div class="new-deal-category-filters">
@@ -746,7 +805,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=zonda-home-viewer-zoom11-20261229';
+      script.src = 'app-v2_10_19.js?v=zonda-home-product-analysis-20261229';
       script.onerror = () => {
         document.getElementById('statusText').textContent = 'Could not load the SCOPE map. Refresh to try again.';
       };

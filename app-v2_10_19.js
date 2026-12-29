@@ -9716,6 +9716,28 @@ function bindUI() {
     const circles = L.layerGroup();
     const tiles = new Map();
     let manifestRequest, activeRequest, timer, version = 0;
+    let currentlyVisibleRows = [];
+    let analysisShape = null;
+    let analysisShapeType = null;
+    let polygonPoints = [];
+    let shapeLayer = null;
+    let shapeTooltip = null;
+    let circleCenterHandle = null;
+    let circleRadiusHandle = null;
+    let polygonVertexHandles = [];
+    let polygonMoveHandle = null;
+    let drawMode = null;
+    let savedMapInteractionState = null;
+    let circleStartLatLng = null;
+    let polygonPreviewLayer = null;
+    const productAnalysisTools = document.getElementById('homeProductAnalysisTools');
+    const productAnalysisStatus = document.getElementById('homeProductAnalysisStatus');
+    const finishPolygonButton = document.getElementById('homeProductFinishPolygon');
+    const cancelShapeButton = document.getElementById('homeProductCancelShape');
+    const analyzeProductsButton = document.getElementById('homeProductAnalyze');
+    const analysisModal = document.getElementById('homeProductAnalysisModal');
+    const analysisSummary = document.getElementById('homeProductAnalysisSummary');
+    const analysisResults = document.getElementById('homeProductAnalysisResults');
 
     async function readJson(file, signal) {
       const response = await fetch(`${ROOT}/${file}.json`, { signal });
@@ -9761,10 +9783,445 @@ function bindUI() {
       return tile;
     }
 
+    function updateProductAnalysisControls() {
+      if (finishPolygonButton) finishPolygonButton.hidden = drawMode !== 'polygon';
+      if (cancelShapeButton) cancelShapeButton.hidden = !drawMode && !analysisShape;
+      if (analyzeProductsButton) analyzeProductsButton.disabled = !analysisShape || !!drawMode;
+    }
+
+    function setAnalysisStatus(message) {
+      if (productAnalysisStatus) productAnalysisStatus.textContent = message;
+    }
+
+    function distanceLabel(meters) {
+      if (meters >= 1609.344) return `${(meters / 1609.344).toFixed(2)} mi`;
+      if (meters >= 1000) return `${(meters / 1000).toFixed(2)} km`;
+      return `${Math.round(meters)} m`;
+    }
+
+    function polygonAreaSquareMeters(points) {
+      if (points.length < 3) return 0;
+      const earthRadius = 6371008.8;
+      const meanLat = points.reduce((sum, point) => sum + point.lat, 0) / points.length * Math.PI / 180;
+      let area = 0;
+      for (let i = 0; i < points.length; i++) {
+        const a = points[i], b = points[(i + 1) % points.length];
+        const x1 = a.lng * Math.PI / 180 * earthRadius * Math.cos(meanLat);
+        const y1 = a.lat * Math.PI / 180 * earthRadius;
+        const x2 = b.lng * Math.PI / 180 * earthRadius * Math.cos(meanLat);
+        const y2 = b.lat * Math.PI / 180 * earthRadius;
+        area += x1 * y2 - x2 * y1;
+      }
+      return Math.abs(area / 2);
+    }
+
+    function areaLabel(squareMeters) {
+      const acres = squareMeters / 4046.8564224;
+      return acres >= 640 ? `${(acres / 640).toFixed(2)} sq mi` : `${acres.toFixed(2)} acres`;
+    }
+
+    function updateShapeMeasurement() {
+      if (!shapeTooltip || !shapeLayer) return;
+      if (analysisShapeType === 'circle') {
+        const radius = shapeLayer.getRadius();
+        shapeTooltip.setContent(`Radius: ${distanceLabel(radius)} · Area: ${areaLabel(Math.PI * radius * radius)}`);
+      } else if (analysisShapeType === 'polygon') {
+        const area = polygonAreaSquareMeters(polygonPoints);
+        shapeTooltip.setContent(`${polygonPoints.length} points · Area: ${areaLabel(area)}`);
+      }
+    }
+
+    function setMapDrawingInteractions(enabled) {
+      if (enabled) {
+        if (!savedMapInteractionState) return;
+        for (const key of ['dragging', 'scrollWheelZoom', 'doubleClickZoom', 'touchZoom', 'boxZoom', 'keyboard']) {
+          const handler = map[key];
+          if (!handler) continue;
+          if (savedMapInteractionState[key]) handler.enable(); else handler.disable();
+        }
+        savedMapInteractionState = null;
+        map.getContainer().style.cursor = '';
+        return;
+      }
+      if (!savedMapInteractionState) {
+        savedMapInteractionState = {};
+        for (const key of ['dragging', 'scrollWheelZoom', 'doubleClickZoom', 'touchZoom', 'boxZoom', 'keyboard']) {
+          savedMapInteractionState[key] = !!map[key]?.enabled?.();
+        }
+      }
+      for (const key of ['dragging', 'scrollWheelZoom', 'doubleClickZoom', 'touchZoom', 'boxZoom', 'keyboard']) {
+        map[key]?.disable?.();
+      }
+      map.getContainer().style.cursor = 'crosshair';
+    }
+
+    function removeEditHandles() {
+      [circleCenterHandle, circleRadiusHandle, polygonMoveHandle, ...polygonVertexHandles].forEach(handle => {
+        if (handle && map.hasLayer(handle)) map.removeLayer(handle);
+      });
+      circleCenterHandle = null;
+      circleRadiusHandle = null;
+      polygonMoveHandle = null;
+      polygonVertexHandles = [];
+    }
+
+    function clearAnalysisShape() {
+      removeEditHandles();
+      if (shapeLayer && map.hasLayer(shapeLayer)) map.removeLayer(shapeLayer);
+      if (polygonPreviewLayer && map.hasLayer(polygonPreviewLayer)) map.removeLayer(polygonPreviewLayer);
+      shapeLayer = null;
+      shapeTooltip = null;
+      analysisShape = null;
+      analysisShapeType = null;
+      polygonPoints = [];
+      currentlyVisibleRows = currentlyVisibleRows || [];
+      updateProductAnalysisControls();
+    }
+
+    function restoreDrawingMode() {
+      map.off('mousedown', onCircleMouseDown);
+      map.off('mousemove', onCircleMouseMove);
+      map.off('mouseup', onCircleMouseUp);
+      map.off('click', onPolygonMapClick);
+      map.off('dblclick', onPolygonDoubleClick);
+      setMapDrawingInteractions(true);
+      drawMode = null;
+      circleStartLatLng = null;
+    }
+
+    function divIcon(className) {
+      return L.divIcon({className, iconSize: [16, 16], iconAnchor: [8, 8], html: ''});
+    }
+
+    function circleRadiusHandleLatLng(center, radius) {
+      return L.latLng(center.lat + (radius / 6371008.8) * (180 / Math.PI), center.lng);
+    }
+
+    function refreshCircleMeasure() {
+      if (!shapeLayer) return;
+      updateShapeMeasurement();
+      if (circleCenterHandle) circleCenterHandle.setLatLng(shapeLayer.getLatLng());
+      if (circleRadiusHandle) circleRadiusHandle.setLatLng(circleRadiusHandleLatLng(shapeLayer.getLatLng(), shapeLayer.getRadius()));
+      if (circleRadiusHandle && circleRadiusHandle.getTooltip()) {
+        circleRadiusHandle.setTooltipContent(`Radius: ${distanceLabel(shapeLayer.getRadius())}`);
+      }
+    }
+
+    function addCircleEditHandles() {
+      const center = shapeLayer.getLatLng();
+      circleCenterHandle = L.marker(center, {draggable: true, keyboard: false, icon: divIcon('home-analysis-center-handle'), zIndexOffset: 1200}).addTo(map);
+      circleRadiusHandle = L.marker(circleRadiusHandleLatLng(center, shapeLayer.getRadius()), {draggable: true, keyboard: false, icon: divIcon('home-analysis-radius-handle'), zIndexOffset: 1300}).addTo(map);
+      circleCenterHandle.on('drag', () => {
+        shapeLayer.setLatLng(circleCenterHandle.getLatLng());
+        refreshCircleMeasure();
+      });
+      circleRadiusHandle.on('drag', () => {
+        const radius = circleCenterHandle.getLatLng().distanceTo(circleRadiusHandle.getLatLng());
+        shapeLayer.setRadius(Math.max(10, radius));
+        refreshCircleMeasure();
+      });
+      refreshCircleMeasure();
+    }
+
+    function polygonCentroid(points) {
+      const sum = points.reduce((acc, p) => ({lat: acc.lat + p.lat, lng: acc.lng + p.lng}), {lat: 0, lng: 0});
+      return L.latLng(sum.lat / points.length, sum.lng / points.length);
+    }
+
+    function syncPolygonGeometry() {
+      if (shapeLayer) shapeLayer.setLatLngs([polygonPoints]);
+      polygonVertexHandles.forEach((handle, i) => handle.setLatLng(polygonPoints[i]));
+      if (polygonMoveHandle && polygonPoints.length >= 3) polygonMoveHandle.setLatLng(polygonCentroid(polygonPoints));
+      updateShapeMeasurement();
+    }
+
+    function addPolygonEditHandles() {
+      polygonVertexHandles = polygonPoints.map((latlng, index) => {
+        const handle = L.marker(latlng, {draggable: true, keyboard: false, icon: divIcon('home-analysis-vertex-handle'), zIndexOffset: 1300}).addTo(map);
+        handle.on('drag', () => {
+          polygonPoints[index] = handle.getLatLng();
+          syncPolygonGeometry();
+        });
+        return handle;
+      });
+      polygonMoveHandle = L.marker(polygonCentroid(polygonPoints), {draggable: true, keyboard: false, icon: divIcon('home-analysis-center-handle'), zIndexOffset: 1200}).addTo(map);
+      let originalPoints = null;
+      let originalCenter = null;
+      polygonMoveHandle.on('dragstart', () => {
+        originalPoints = polygonPoints.map(point => L.latLng(point.lat, point.lng));
+        originalCenter = polygonMoveHandle.getLatLng();
+      });
+      polygonMoveHandle.on('drag', () => {
+        if (!originalPoints || !originalCenter) return;
+        const center = polygonMoveHandle.getLatLng();
+        const deltaLat = center.lat - originalCenter.lat;
+        const deltaLng = center.lng - originalCenter.lng;
+        polygonPoints = originalPoints.map(point => L.latLng(point.lat + deltaLat, point.lng + deltaLng));
+        syncPolygonGeometry();
+      });
+      polygonMoveHandle.on('dragend', () => { originalPoints = null; originalCenter = null; });
+    }
+
+    function finishCircleDrawing() {
+      if (drawMode !== 'circle' || !shapeLayer) return;
+      restoreDrawingMode();
+      analysisShapeType = 'circle';
+      analysisShape = shapeLayer;
+      shapeLayer.bindTooltip('', {permanent: true, direction: 'center', className: 'home-analysis-measure'}).openTooltip();
+      shapeTooltip = shapeLayer.getTooltip();
+      addCircleEditHandles();
+      updateProductAnalysisControls();
+      setAnalysisStatus('Circle ready. Drag the center to move it or the blue handle to resize it.');
+    }
+
+    function onCircleMouseDown(event) {
+      if (drawMode !== 'circle' || !event.latlng) return;
+      if (event.originalEvent && event.originalEvent.button !== undefined && event.originalEvent.button !== 0) return;
+      if (shapeLayer && map.hasLayer(shapeLayer)) map.removeLayer(shapeLayer);
+      circleStartLatLng = event.latlng;
+      shapeLayer = L.circle(circleStartLatLng, {radius: 1, color: '#005daa', weight: 2, fillColor: '#005daa', fillOpacity: 0.10, pane: 'scopeHomeAnalysisPane', interactive: false}).addTo(map);
+      shapeTooltip = shapeLayer.bindTooltip('Radius: 0 m', {permanent: true, direction: 'center', className: 'home-analysis-measure'}).openTooltip();
+    }
+
+    function onCircleMouseMove(event) {
+      if (drawMode !== 'circle' || !shapeLayer || !circleStartLatLng || !event.latlng) return;
+      shapeLayer.setRadius(Math.max(1, circleStartLatLng.distanceTo(event.latlng)));
+      updateShapeMeasurement();
+    }
+
+    function onCircleMouseUp() {
+      if (drawMode !== 'circle' || !shapeLayer) return;
+      if (shapeLayer.getRadius() < 15) {
+        if (map.hasLayer(shapeLayer)) map.removeLayer(shapeLayer);
+        shapeLayer = null;
+        shapeTooltip = null;
+        setAnalysisStatus('Drag on the map to draw a circle with a measurable radius.');
+        return;
+      }
+      finishCircleDrawing();
+    }
+
+    function beginPolygonDrawing() {
+      clearAnalysisShape();
+      drawMode = 'polygon';
+      polygonPoints = [];
+      setMapDrawingInteractions(false);
+      map.on('click', onPolygonMapClick);
+      map.on('dblclick', onPolygonDoubleClick);
+      updateProductAnalysisControls();
+      setAnalysisStatus('Click map points to outline the polygon, then choose Finish Polygon.');
+    }
+
+    function onPolygonMapClick(event) {
+      if (drawMode !== 'polygon' || !event.latlng) return;
+      if (event.originalEvent) L.DomEvent.stop(event.originalEvent);
+      map.closePopup();
+      polygonPoints.push(event.latlng);
+      if (polygonPreviewLayer && map.hasLayer(polygonPreviewLayer)) map.removeLayer(polygonPreviewLayer);
+      if (polygonPoints.length >= 3) {
+        polygonPreviewLayer = L.polygon(polygonPoints, {color: '#005daa', weight: 2, fillColor: '#005daa', fillOpacity: 0.08, pane: 'scopeHomeAnalysisPane', interactive: false}).addTo(map);
+      } else {
+        polygonPreviewLayer = L.polyline(polygonPoints, {color: '#005daa', weight: 2, pane: 'scopeHomeAnalysisPane', interactive: false}).addTo(map);
+      }
+      setAnalysisStatus(`${polygonPoints.length} polygon point${polygonPoints.length === 1 ? '' : 's'} added. Add at least 3, then finish.`);
+    }
+
+    function onPolygonDoubleClick(event) {
+      if (drawMode !== 'polygon') return;
+      if (event.originalEvent) L.DomEvent.stop(event.originalEvent);
+      if (polygonPoints.length >= 3) finishPolygonDrawing();
+    }
+
+    function finishPolygonDrawing() {
+      if (drawMode !== 'polygon') return;
+      if (polygonPoints.length < 3) {
+        setAnalysisStatus('Add at least 3 points to complete a polygon.');
+        return;
+      }
+      restoreDrawingMode();
+      if (polygonPreviewLayer && map.hasLayer(polygonPreviewLayer)) map.removeLayer(polygonPreviewLayer);
+      polygonPreviewLayer = null;
+      shapeLayer = L.polygon(polygonPoints, {color: '#005daa', weight: 2, fillColor: '#005daa', fillOpacity: 0.10, pane: 'scopeHomeAnalysisPane', interactive: false}).addTo(map);
+      analysisShapeType = 'polygon';
+      analysisShape = shapeLayer;
+      shapeLayer.bindTooltip('', {permanent: true, direction: 'center', className: 'home-analysis-measure'}).openTooltip();
+      shapeTooltip = shapeLayer.getTooltip();
+      updateShapeMeasurement();
+      addPolygonEditHandles();
+      updateProductAnalysisControls();
+      setAnalysisStatus('Polygon ready. Drag its center to move it or drag any vertex to reshape it.');
+    }
+
+    function beginCircleDrawing() {
+      clearAnalysisShape();
+      drawMode = 'circle';
+      setMapDrawingInteractions(false);
+      map.on('mousedown', onCircleMouseDown);
+      map.on('mousemove', onCircleMouseMove);
+      map.on('mouseup', onCircleMouseUp);
+      updateProductAnalysisControls();
+      setAnalysisStatus('Click and drag on the map to set the circle center and radius.');
+    }
+
+    function cancelProductShape() {
+      if (drawMode) restoreDrawingMode();
+      clearAnalysisShape();
+      setAnalysisStatus('Shape cleared. Choose a circle or polygon to begin.');
+    }
+
+    function pointInPolygon(lat, lng, points) {
+      let inside = false;
+      for (let i = 0, j = points.length - 1; i < points.length; j = i++) {
+        const yi = points[i].lat, xi = points[i].lng;
+        const yj = points[j].lat, xj = points[j].lng;
+        const intersects = ((yi > lat) !== (yj > lat)) && (lng < (xj - xi) * (lat - yi) / ((yj - yi) || Number.EPSILON) + xi);
+        if (intersects) inside = !inside;
+      }
+      return inside;
+    }
+
+    function rowInsideAnalysisShape(row) {
+      const latlng = L.latLng(Number(row[0]), Number(row[1]));
+      if (analysisShapeType === 'circle' && shapeLayer) return shapeLayer.getLatLng().distanceTo(latlng) <= shapeLayer.getRadius();
+      if (analysisShapeType === 'polygon' && polygonPoints.length >= 3) return pointInPolygon(latlng.lat, latlng.lng, polygonPoints);
+      return false;
+    }
+
+    function appendAnalysisChart(parent, title, entries, subtitle = '') {
+      const card = document.createElement('section');
+      card.className = 'home-analysis-card';
+      const heading = document.createElement('h3');
+      heading.textContent = title;
+      card.append(heading);
+      if (subtitle) {
+        const note = document.createElement('div');
+        note.className = 'home-analysis-subtitle';
+        note.textContent = subtitle;
+        card.append(note);
+      }
+      if (!entries.length) {
+        const empty = document.createElement('div');
+        empty.className = 'home-analysis-empty';
+        empty.textContent = 'No records in this shape.';
+        card.append(empty);
+        parent.append(card);
+        return;
+      }
+      const max = Math.max(1, ...entries.map(entry => entry.count));
+      for (const entry of entries) {
+        const row = document.createElement('div');
+        row.className = 'home-analysis-row';
+        const label = document.createElement('span');
+        label.className = 'home-analysis-label';
+        label.textContent = entry.label;
+        label.title = entry.label;
+        const track = document.createElement('span');
+        track.className = 'home-analysis-track';
+        const fill = document.createElement('span');
+        fill.className = 'home-analysis-fill';
+        fill.style.width = `${Math.max(entry.count ? 2 : 0, entry.count / max * 100)}%`;
+        track.append(fill);
+        const count = document.createElement('span');
+        count.className = 'home-analysis-count';
+        count.textContent = entry.count.toLocaleString();
+        row.append(label, track, count);
+        card.append(row);
+      }
+      parent.append(card);
+    }
+
+    function analyzeProducts() {
+      if (!analysisShape || !analysisShapeType) return;
+      const selectedRows = currentlyVisibleRows.filter(rowInsideAnalysisShape);
+      if (!selectedRows.length) {
+        setAnalysisStatus('No currently displayed homes fall inside the selected shape. Pan the shape/map or broaden the filters.');
+        return;
+      }
+      const sqftBins = [
+        {min:0,max:1201,label:'1,200 or less'}, {min:1201,max:1501,label:'1,201–1,500'}, {min:1501,max:1801,label:'1,501–1,800'},
+        {min:1801,max:2101,label:'1,801–2,100'}, {min:2101,max:2401,label:'2,101–2,400'}, {min:2401,max:2701,label:'2,401–2,700'},
+        {min:2701,max:3001,label:'2,701–3,000'}, {min:3001,max:3501,label:'3,001–3,500'}, {min:3501,max:4001,label:'3,501–4,000'},
+        {min:4001,max:5001,label:'4,001–5,000'}, {min:5001,max:Infinity,label:'5,001+'}
+      ];
+      const priceBins = HOME_COLOR_VIEWS.price.bins;
+      const countBins = (values, bins, missingLabel='No data') => {
+        const counts = bins.map(bin => ({label:bin.label,count:0}));
+        let missing=0;
+        for (const value of values) {
+          const number=Number(value);
+          if (!Number.isFinite(number) || number<=0) { missing++; continue; }
+          const index=bins.findIndex(bin=>number>=bin.min && number<bin.max);
+          counts[index<0?counts.length-1:index].count++;
+        }
+        if (missing) counts.push({label:missingLabel,count:missing});
+        return counts.filter(item=>item.count>0);
+      };
+      const result=analysisResults;
+      result.replaceChildren();
+      appendAnalysisChart(result,'Square Foot Range with Count',countBins(selectedRows.map(row=>row[2]),sqftBins));
+      appendAnalysisChart(result,'Pricing Range with Count',countBins(selectedRows.map(row=>row[12]),priceBins),'Based on Last Sale Price');
+      const summarizeCounts=(values,precision)=>{
+        const counts=new Map();let missing=0;
+        for(const value of values){
+          const number=Number(value);
+          if(!Number.isFinite(number)||number<=0){missing++;continue;}
+          const key=number.toLocaleString('en-US',{maximumFractionDigits:precision});
+          counts.set(key,(counts.get(key)||0)+1);
+        }
+        const output=Array.from(counts,([label,count])=>({label,count})).sort((a,b)=>Number(a.label.replace(/,/g,''))-Number(b.label.replace(/,/g,'')));
+        if(missing)output.push({label:'No data',count:missing});
+        return output;
+      };
+      appendAnalysisChart(result,'Bedrooms with Count',summarizeCounts(selectedRows.map(row=>row[13]),1));
+      appendAnalysisChart(result,'Bathrooms with Count',summarizeCounts(selectedRows.map(row=>row[14]),2));
+      const sellers=new Map();let missingSellers=0;
+      for(const row of selectedRows){const name=String(row[16]||'').trim();if(!name){missingSellers++;continue;}sellers.set(name,(sellers.get(name)||0)+1);}
+      const topSellers=Array.from(sellers,([label,count])=>({label,count})).sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label)).slice(0,5);
+      if(missingSellers)topSellers.push({label:'No seller data',count:missingSellers});
+      appendAnalysisChart(result,'Top 5 Sellers with Count',topSellers);
+      const shapeLabel=analysisShapeType==='circle'?'Circle':'Polygon';
+      analysisSummary.textContent=`${selectedRows.length.toLocaleString()} currently displayed home${selectedRows.length===1?'':'s'} inside ${shapeLabel.toLowerCase()} · active Year Built, Square Footage, and home-type filters applied.`;
+      analysisModal.hidden=false;
+      document.body.classList.add('home-product-analysis-open');
+      updateProductAnalysisControls();
+    }
+
+    function closeAnalysisModal() {
+      if (analysisModal) analysisModal.hidden=true;
+      document.body.classList.remove('home-product-analysis-open');
+    }
+
+    map.createPane('scopeHomeAnalysisPane');
+    map.getPane('scopeHomeAnalysisPane').style.zIndex = 630;
+    map.getPane('scopeHomeAnalysisPane').style.pointerEvents = 'none';
+
+    document.getElementById('homeProductAnalysisBtn')?.addEventListener('click', () => {
+      if (!toggle.checked) {
+        setAnalysisStatus('Turn on Home Viewer before starting Product Analysis.');
+        productAnalysisTools.hidden=false;
+        return;
+      }
+      if (map.getZoom() < MIN_ZOOM) {
+        setAnalysisStatus('Zoom in to at least level 11 to draw a product-analysis shape.');
+        productAnalysisTools.hidden=false;
+        return;
+      }
+      productAnalysisTools.hidden=!productAnalysisTools.hidden;
+      if (!productAnalysisTools.hidden) setAnalysisStatus('Choose Draw a Circle or Custom Polygon.');
+    });
+    document.getElementById('homeProductDrawCircle')?.addEventListener('click', beginCircleDrawing);
+    document.getElementById('homeProductDrawPolygon')?.addEventListener('click', beginPolygonDrawing);
+    finishPolygonButton?.addEventListener('click', finishPolygonDrawing);
+    cancelShapeButton?.addEventListener('click', cancelProductShape);
+    analyzeProductsButton?.addEventListener('click', analyzeProducts);
+    analysisModal?.querySelectorAll('[data-home-analysis-close]').forEach(element => element.addEventListener('click', closeAnalysisModal));
+    document.addEventListener('keydown', event => { if (event.key==='Escape' && analysisModal && !analysisModal.hidden) closeAnalysisModal(); });
+
     function refresh() {
       clearTimeout(timer);
       activeRequest?.abort();
       const job = ++version;
+      currentlyVisibleRows = [];
       details.hidden = !toggle.checked;
       if (!toggle.checked || map.getZoom() < MIN_ZOOM) {
         circles.clearLayers();
@@ -9799,7 +10256,7 @@ function bindUI() {
               const hasSquareFootage = sqft !== null && sqft !== undefined && Number.isFinite(Number(sqft)) && Number(sqft) > 0;
               if (!inCheckedRange(year, years) || (hasSquareFootage && !inCheckedRange(sqft, sizes)) || !bounds.contains([lat, lon])) continue;
               const dot = L.circleMarker([lat, lon], {
-                renderer, radius: map.getZoom() >= 17 ? 5 : map.getZoom() >= 14 ? 4 : 2, bubblingMouseEvents: false,
+                renderer, radius: map.getZoom() >= 17 ? 5 : 4, bubblingMouseEvents: false,
                 color: '#172033', weight: 0.8, fillColor: colorForHomeRow(row), fillOpacity: 0.92
               });
               dot.bindPopup(() => popupForHome(row, dot), {
@@ -9816,6 +10273,7 @@ function bindUI() {
                 handleDirectionsPoint(dot.getLatLng(), fullAddressForHome(row) || 'Residential parcel');
               });
               circles.addLayer(dot);
+              currentlyVisibleRows.push(row);
               count++;
             }
           }
@@ -9830,7 +10288,11 @@ function bindUI() {
         }
       }, 130);
     }
-    toggle.addEventListener('change', refresh);
+    toggle.addEventListener('change', () => {
+      if (!toggle.checked && drawMode) restoreDrawingMode();
+      if (!toggle.checked) cancelProductShape();
+      refresh();
+    });
     details.addEventListener('click', event => {
       const button = event.target.closest('[data-home-filter-toggle]');
       if (!button || !details.contains(button)) return;
