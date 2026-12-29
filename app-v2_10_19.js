@@ -9820,11 +9820,15 @@ function bindUI() {
       return acres >= 640 ? `${(acres / 640).toFixed(2)} sq mi` : `${acres.toFixed(2)} acres`;
     }
 
+    function radiusMiles(meters) {
+      return (Number(meters) / 1609.344).toFixed(2);
+    }
+
     function updateShapeMeasurement() {
       if (!shapeTooltip || !shapeLayer) return;
-      if (analysisShapeType === 'circle') {
+      if (analysisShapeType === 'circle' || drawMode === 'circle') {
         const radius = shapeLayer.getRadius();
-        shapeTooltip.setContent(`Radius: ${distanceLabel(radius)} · Area: ${areaLabel(Math.PI * radius * radius)}`);
+        shapeTooltip.setContent(`Radius: ${radiusMiles(radius)} mi · Area: ${areaLabel(Math.PI * radius * radius)}`);
       } else if (analysisShapeType === 'polygon') {
         const area = polygonAreaSquareMeters(polygonPoints);
         shapeTooltip.setContent(`${polygonPoints.length} points · Area: ${areaLabel(area)}`);
@@ -9903,7 +9907,7 @@ function bindUI() {
       if (circleCenterHandle) circleCenterHandle.setLatLng(shapeLayer.getLatLng());
       if (circleRadiusHandle) circleRadiusHandle.setLatLng(circleRadiusHandleLatLng(shapeLayer.getLatLng(), shapeLayer.getRadius()));
       if (circleRadiusHandle && circleRadiusHandle.getTooltip()) {
-        circleRadiusHandle.setTooltipContent(`Radius: ${distanceLabel(shapeLayer.getRadius())}`);
+        circleRadiusHandle.setTooltipContent(`Radius: ${radiusMiles(shapeLayer.getRadius())} mi`);
       }
     }
 
@@ -9980,7 +9984,7 @@ function bindUI() {
       if (shapeLayer && map.hasLayer(shapeLayer)) map.removeLayer(shapeLayer);
       circleStartLatLng = event.latlng;
       shapeLayer = L.circle(circleStartLatLng, {radius: 1, color: '#005daa', weight: 2, fillColor: '#005daa', fillOpacity: 0.10, pane: 'scopeHomeAnalysisPane', interactive: false}).addTo(map);
-      shapeTooltip = shapeLayer.bindTooltip('Radius: 0 m', {permanent: true, direction: 'center', className: 'home-analysis-measure'}).openTooltip();
+      shapeTooltip = shapeLayer.bindTooltip('Radius: 0.00 mi', {permanent: true, direction: 'center', className: 'home-analysis-measure'}).openTooltip();
     }
 
     function onCircleMouseMove(event) {
@@ -10087,7 +10091,7 @@ function bindUI() {
       return false;
     }
 
-    function appendAnalysisChart(parent, title, entries, subtitle = '') {
+    function appendAnalysisChart(parent, title, entries, subtitle = '', totalCount = null) {
       const card = document.createElement('section');
       card.className = 'home-analysis-card';
       const heading = document.createElement('h3');
@@ -10107,7 +10111,7 @@ function bindUI() {
         parent.append(card);
         return;
       }
-      const max = Math.max(1, ...entries.map(entry => entry.count));
+      const denominator = Math.max(1, Number(totalCount) || entries.reduce((sum, entry) => sum + entry.count, 0));
       for (const entry of entries) {
         const row = document.createElement('div');
         row.className = 'home-analysis-row';
@@ -10119,11 +10123,12 @@ function bindUI() {
         track.className = 'home-analysis-track';
         const fill = document.createElement('span');
         fill.className = 'home-analysis-fill';
-        fill.style.width = `${Math.max(entry.count ? 2 : 0, entry.count / max * 100)}%`;
+        const share = entry.count / denominator * 100;
+        fill.style.width = `${entry.count ? Math.max(1, share) : 0}%`;
         track.append(fill);
         const count = document.createElement('span');
         count.className = 'home-analysis-count';
-        count.textContent = entry.count.toLocaleString();
+        count.textContent = `${entry.count.toLocaleString()} (${Math.round(share)}%)`;
         row.append(label, track, count);
         card.append(row);
       }
@@ -10158,8 +10163,8 @@ function bindUI() {
       };
       const result=analysisResults;
       result.replaceChildren();
-      appendAnalysisChart(result,'Square Footage',countBins(selectedRows.map(row=>row[2]),sqftBins));
-      appendAnalysisChart(result,'Sales Price',countBins(selectedRows.map(row=>row[12]),priceBins));
+      appendAnalysisChart(result,'Square Footage',countBins(selectedRows.map(row=>row[2]),sqftBins),'',selectedRows.length);
+      appendAnalysisChart(result,'Sales Price',countBins(selectedRows.map(row=>row[12]),priceBins),'',selectedRows.length);
       const summarizeCounts=(values,precision)=>{
         const counts=new Map();let missing=0;
         for(const value of values){
@@ -10192,11 +10197,11 @@ function bindUI() {
         return aBeds - bBeds || aBaths - bBaths;
       });
       if (missingBedBath) bedBathEntries.push({label: 'No data', count: missingBedBath});
-      appendAnalysisChart(result, 'Bed / Bath', bedBathEntries);
+      appendAnalysisChart(result, 'Bed / Bath', bedBathEntries, '', selectedRows.length);
       const sellers=new Map();let missingSellers=0;
       for(const row of selectedRows){const name=String(row[16]||'').trim();if(!name){missingSellers++;continue;}sellers.set(name,(sellers.get(name)||0)+1);}
       const topSellers=Array.from(sellers,([label,count])=>({label,count})).sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label)).slice(0,5);
-      appendAnalysisChart(result,'Top 5 Sellers',topSellers, missingSellers ? `${missingSellers.toLocaleString()} homes have no seller name` : '');
+      appendAnalysisChart(result,'Top 5 Sellers',topSellers, missingSellers ? `${missingSellers.toLocaleString()} homes have no seller name` : '', selectedRows.length);
       const shapeLabel=analysisShapeType==='circle'?'Circle':'Polygon';
       analysisSummary.textContent=`${selectedRows.length.toLocaleString()} currently displayed home${selectedRows.length===1?'':'s'} inside ${shapeLabel.toLowerCase()} · active Year Built, Square Footage, and home-type filters applied.`;
       analysisModal.hidden=false;
