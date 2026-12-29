@@ -201,9 +201,9 @@
     .home-product-analysis-actions{display:flex;flex-wrap:wrap;gap:6px;margin:5px 0}
     .home-product-analysis-status{font-size:11px;line-height:1.35;color:#475569;padding-top:3px}
     .home-product-analysis-modal[hidden],.home-product-analysis-tools[hidden]{display:none!important}
-    .home-product-analysis-modal{position:fixed;inset:0;z-index:20000;display:grid;place-items:center;padding:18px}
-    .home-product-analysis-backdrop{position:absolute;inset:0;background:rgba(15,23,42,.48)}
-    .home-product-analysis-dialog{position:relative;z-index:1;width:min(760px,calc(100vw - 28px));max-height:min(88vh,900px);overflow:auto;background:#fff;color:#0a0a0a;border:1px solid #dbe3ec;border-radius:12px;box-shadow:0 18px 55px rgba(15,23,42,.28);padding:18px}
+    .home-product-analysis-modal{position:fixed;left:310px;right:10px;top:72px;bottom:10px;z-index:20000;display:flex;justify-content:flex-end;align-items:stretch;padding:0;pointer-events:none}
+    .home-product-analysis-backdrop{display:none}
+    .home-product-analysis-dialog{position:relative;z-index:1;pointer-events:auto;width:min(760px,100%);height:100%;max-height:100%;overflow:auto;background:#fff;color:#0a0a0a;border:1px solid #dbe3ec;border-radius:12px;box-shadow:0 18px 55px rgba(15,23,42,.28);padding:18px}
     .home-product-analysis-dialog-header{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:1px solid #e5e7eb;padding-bottom:12px;margin-bottom:14px}
     .home-product-analysis-dialog-header h2{font-size:20px;color:#1b2a58;margin:0 0 4px}
     .home-product-analysis-dialog-header p{font-size:12px;color:#64748b;margin:0}
@@ -224,7 +224,8 @@
     .home-analysis-vertex-handle{width:11px;height:11px}
     .home-analysis-radius-handle{width:13px;height:13px;background:#005daa}
     .leaflet-tooltip.home-analysis-measure{background:#1b2a58;border:0;color:#fff;font:700 11px Arial,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.25)}
-    @media(max-width:620px){.home-product-analysis-results{grid-template-columns:1fr}.home-product-analysis-dialog{padding:14px}.home-analysis-row{grid-template-columns:minmax(74px,1fr) minmax(55px,2fr) auto}}
+    @media(max-width:760px){.home-product-analysis-modal{left:290px;right:8px;top:62px;bottom:8px}.home-product-analysis-results{grid-template-columns:1fr}.home-product-analysis-dialog{padding:14px}.home-analysis-row{grid-template-columns:minmax(74px,1fr) minmax(55px,2fr) auto}}
+    @media(max-width:520px){.home-product-analysis-modal{left:8px;right:8px;top:62px;bottom:8px}.home-product-analysis-results{grid-template-columns:1fr}}
     .leaflet-popup.home-size-popup .leaflet-popup-content{white-space:nowrap;font-size:11px;line-height:1.25}
     @media (max-width:520px){.leaflet-popup.home-size-popup .leaflet-popup-content{font-size:clamp(8px,2.7vw,10px)}}
     .parcel-dimension-label{background:transparent!important;border:0!important;pointer-events:none!important}
@@ -805,7 +806,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=zonda-home-product-analysis-bars-live-radius-20261229';
+      script.src = 'app-v2_10_19.js?v=zonda-home-product-analysis-live-filters-20261229';
       script.onerror = () => {
         document.getElementById('statusText').textContent = 'Could not load the SCOPE map. Refresh to try again.';
       };

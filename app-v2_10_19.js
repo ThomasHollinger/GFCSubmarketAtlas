@@ -10150,8 +10150,7 @@ function bindUI() {
       if (!analysisShape || !analysisShapeType) return;
       const selectedRows = currentlyVisibleRows.filter(rowInsideAnalysisShape);
       if (!selectedRows.length) {
-        setAnalysisStatus('No currently displayed homes fall inside the selected shape. Pan the shape/map or broaden the filters.');
-        return;
+        setAnalysisStatus('No currently displayed homes fall inside the selected shape. Adjust the Home Viewer filters or widen the shape.');
       }
       const sqftBins = [
         {min:0,max:1201,label:'1,200 or less'}, {min:1201,max:1501,label:'1,201–1,500'}, {min:1501,max:1801,label:'1,501–1,800'},
@@ -10256,17 +10255,22 @@ function bindUI() {
       activeRequest?.abort();
       const job = ++version;
       currentlyVisibleRows = [];
+      if (analysisModal && !analysisModal.hidden && analysisShape && analysisSummary) {
+        analysisSummary.textContent = 'Updating analysis to match the current Home Viewer filters…';
+      }
       details.hidden = !toggle.checked;
       if (!toggle.checked || map.getZoom() < MIN_ZOOM) {
         circles.clearLayers();
         map.removeLayer(circles);
         map.removeLayer(renderer);
         status.textContent = toggle.checked ? 'Zoom in to see individual homes.' : '';
+        if (analysisModal && !analysisModal.hidden && analysisShape) analyzeProducts();
         return;
       }
       if ([years, sizes].some(ranges => ranges.length && !ranges.some(({ input }) => input.checked))) {
         circles.clearLayers();
         status.textContent = 'Select at least one year and square-footage range.';
+        if (analysisModal && !analysisModal.hidden && analysisShape) analyzeProducts();
         return;
       }
       const controller = new AbortController();
@@ -10314,6 +10318,7 @@ function bindUI() {
           status.textContent = failed
             ? `${count.toLocaleString()} shown • some data unavailable`
             : count ? `${count.toLocaleString()} homes in view` : 'No matching homes in view.';
+          if (analysisModal && !analysisModal.hidden && analysisShape) analyzeProducts();
         } catch (error) {
           if (job !== version) return;
           circles.clearLayers();
