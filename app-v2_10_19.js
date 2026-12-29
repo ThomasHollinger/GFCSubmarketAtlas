@@ -9475,7 +9475,7 @@ function bindUI() {
 (() => {
   'use strict';
   const ROOT = 'data/home-size-zonda-before-2000';
-  const MIN_ZOOM = 14;
+  const MIN_ZOOM = 12;
   const NO_DATA_COLOR = '#9CA3AF';
   const SQFT_COLORS = [[220,38,38],[249,115,22],[250,204,21],[34,197,94],[37,99,235],[67,56,202],[168,85,247]];
   const PRICE_COLORS = ['#D7191C','#E85D04','#F48C06','#F6BD16','#F9E547','#A7C957','#55A630','#2A9D8F','#277DA1'];
@@ -9799,7 +9799,7 @@ function bindUI() {
               const hasSquareFootage = sqft !== null && sqft !== undefined && Number.isFinite(Number(sqft)) && Number(sqft) > 0;
               if (!inCheckedRange(year, years) || (hasSquareFootage && !inCheckedRange(sqft, sizes)) || !bounds.contains([lat, lon])) continue;
               const dot = L.circleMarker([lat, lon], {
-                renderer, radius: map.getZoom() >= 17 ? 5 : 4, bubblingMouseEvents: false,
+                renderer, radius: map.getZoom() >= 17 ? 5 : map.getZoom() >= 14 ? 4 : 2, bubblingMouseEvents: false,
                 color: '#172033', weight: 0.8, fillColor: colorForHomeRow(row), fillOpacity: 0.92
               });
               dot.bindPopup(() => popupForHome(row, dot), {
