@@ -191,6 +191,8 @@
     .legend .home-size-legend-swatch{border-radius:50%}
     .legend.home-viewer-legend{zoom:1.5}
     .home-size-popup-actions{margin-top:9px}
+    .home-product-analysis-top{margin:-2px 0 0 26px;padding:0 0 6px 10px;border-left:2px solid #dbe7f3}
+    .home-product-analysis-top .home-product-analysis-btn{width:100%}
     .home-product-analysis-controls{margin-top:9px;padding-top:8px;border-top:1px solid #dbe7f3}
     .home-product-analysis-btn,.home-product-analysis-primary,.home-product-analysis-secondary,.home-product-analysis-close{border:0;border-radius:6px;cursor:pointer;font:700 12px Arial,sans-serif}
     .home-product-analysis-btn,.home-product-analysis-primary{background:#1b2a58;color:#fff;padding:8px 10px}
@@ -436,6 +438,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
           <div id="builderFilterCount" class="filter-count">Load Builders</div>
         </div>
         <label class="check"><input type="checkbox" id="toggleHomeSize" aria-controls="homeSizeDetails"> Home Viewer</label>
+        <div class="home-product-analysis-top"><button type="button" id="homeProductAnalysisBtn" class="home-product-analysis-btn">Product Analysis</button></div>
         <div id="homeSizeDetails" class="home-size-details" hidden>
           <fieldset class="home-view-mode">
             <legend>Color By</legend>
@@ -477,7 +480,6 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
           <label><input type="checkbox" id="onlyHomeSizeTownhomeCondo"> Townhomes and Condos Only</label>
           <div id="homeSizeStatus" role="status"></div>
           <div class="home-product-analysis-controls">
-            <button type="button" id="homeProductAnalysisBtn" class="home-product-analysis-btn">Product Analysis</button>
             <div id="homeProductAnalysisTools" class="home-product-analysis-tools" hidden>
               <div class="home-product-analysis-actions">
                 <button type="button" id="homeProductDrawCircle" class="home-product-analysis-secondary">Draw a Circle</button>
@@ -806,7 +808,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=zonda-home-product-analysis-top8-bedbath-20261229';
+      script.src = 'app-v2_10_19.js?v=zonda-home-product-analysis-button-top-20261229';
       script.onerror = () => {
         document.getElementById('statusText').textContent = 'Could not load the SCOPE map. Refresh to try again.';
       };

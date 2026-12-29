@@ -10230,9 +10230,8 @@ function bindUI() {
 
     document.getElementById('homeProductAnalysisBtn')?.addEventListener('click', () => {
       if (!toggle.checked) {
-        setAnalysisStatus('Turn on Home Viewer before starting Product Analysis.');
-        productAnalysisTools.hidden=false;
-        return;
+        toggle.checked = true;
+        refresh();
       }
       if (map.getZoom() < MIN_ZOOM) {
         setAnalysisStatus('Zoom in to at least level 11 to draw a product-analysis shape.');
