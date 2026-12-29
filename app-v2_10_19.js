@@ -9730,6 +9730,8 @@ function bindUI() {
     let savedMapInteractionState = null;
     let circleStartLatLng = null;
     let polygonPreviewLayer = null;
+    const productAnalysisSection = document.getElementById('homeProductAnalysisSection');
+    const productAnalysisButton = document.getElementById('homeProductAnalysisBtn');
     const productAnalysisTools = document.getElementById('homeProductAnalysisTools');
     const productAnalysisStatus = document.getElementById('homeProductAnalysisStatus');
     const finishPolygonButton = document.getElementById('homeProductFinishPolygon');
@@ -10228,18 +10230,23 @@ function bindUI() {
     map.getPane('scopeHomeAnalysisPane').style.zIndex = 630;
     map.getPane('scopeHomeAnalysisPane').style.pointerEvents = 'none';
 
-    document.getElementById('homeProductAnalysisBtn')?.addEventListener('click', () => {
-      if (!toggle.checked) {
-        toggle.checked = true;
-        refresh();
-      }
-      if (map.getZoom() < MIN_ZOOM) {
-        setAnalysisStatus('Zoom in to at least level 11 to draw a product-analysis shape.');
-        productAnalysisTools.hidden=false;
+    productAnalysisButton?.addEventListener('click', () => {
+      const opening = productAnalysisTools.hidden;
+      if (opening) {
+        productAnalysisTools.hidden = false;
+        productAnalysisButton.setAttribute('aria-expanded', 'true');
+        if (map.getZoom() < MIN_ZOOM) {
+          setAnalysisStatus('Zoom in to at least level 11 to draw a product-analysis shape.');
+        } else {
+          setAnalysisStatus('Choose Draw a Circle or Custom Polygon.');
+        }
         return;
       }
-      productAnalysisTools.hidden=!productAnalysisTools.hidden;
-      if (!productAnalysisTools.hidden) setAnalysisStatus('Choose Draw a Circle or Custom Polygon.');
+      productAnalysisTools.hidden = true;
+      productAnalysisButton.setAttribute('aria-expanded', 'false');
+      if (drawMode || analysisShape) cancelProductShape();
+      closeAnalysisModal();
+      setAnalysisStatus('Product Analysis is off. Click the button to show the analysis options.');
     });
     document.getElementById('homeProductDrawCircle')?.addEventListener('click', beginCircleDrawing);
     document.getElementById('homeProductDrawPolygon')?.addEventListener('click', beginPolygonDrawing);
@@ -10327,10 +10334,16 @@ function bindUI() {
       }, 130);
     }
     toggle.addEventListener('change', () => {
-      if (!toggle.checked && drawMode) restoreDrawingMode();
-      if (!toggle.checked) cancelProductShape();
+      if (productAnalysisSection) productAnalysisSection.hidden = !toggle.checked;
+      if (!toggle.checked) {
+        productAnalysisTools.hidden = true;
+        productAnalysisButton?.setAttribute('aria-expanded', 'false');
+        if (drawMode || analysisShape) cancelProductShape();
+        closeAnalysisModal();
+      }
       refresh();
     });
+    if (productAnalysisSection) productAnalysisSection.hidden = !toggle.checked;
     details.addEventListener('click', event => {
       const button = event.target.closest('[data-home-filter-toggle]');
       if (!button || !details.contains(button)) return;

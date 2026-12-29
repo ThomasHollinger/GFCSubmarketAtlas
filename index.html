@@ -438,7 +438,21 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
           <div id="builderFilterCount" class="filter-count">Load Builders</div>
         </div>
         <label class="check"><input type="checkbox" id="toggleHomeSize" aria-controls="homeSizeDetails"> Home Viewer</label>
-        <div class="home-product-analysis-top"><button type="button" id="homeProductAnalysisBtn" class="home-product-analysis-btn">Product Analysis</button></div>
+        <div class="home-product-analysis-top" id="homeProductAnalysisSection" hidden>
+          <button type="button" id="homeProductAnalysisBtn" class="home-product-analysis-btn" aria-expanded="false" aria-controls="homeProductAnalysisTools">Product Analysis</button>
+          <div id="homeProductAnalysisTools" class="home-product-analysis-tools" hidden>
+            <div class="home-product-analysis-actions">
+              <button type="button" id="homeProductDrawCircle" class="home-product-analysis-secondary">Draw a Circle</button>
+              <button type="button" id="homeProductDrawPolygon" class="home-product-analysis-secondary">Custom Polygon</button>
+            </div>
+            <div class="home-product-analysis-actions">
+              <button type="button" id="homeProductFinishPolygon" class="home-product-analysis-secondary" hidden>Finish Polygon</button>
+              <button type="button" id="homeProductCancelShape" class="home-product-analysis-secondary" hidden>Cancel Shape</button>
+              <button type="button" id="homeProductAnalyze" class="home-product-analysis-primary" disabled>Analyze Products</button>
+            </div>
+            <div id="homeProductAnalysisStatus" class="home-product-analysis-status" role="status">Choose a shape to analyze products.</div>
+          </div>
+        </div>
         <div id="homeSizeDetails" class="home-size-details" hidden>
           <fieldset class="home-view-mode">
             <legend>Color By</legend>
@@ -479,20 +493,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
           <label><input type="checkbox" id="includeHomeSizeTownhomeCondo"> Include Townhomes and Condos</label>
           <label><input type="checkbox" id="onlyHomeSizeTownhomeCondo"> Townhomes and Condos Only</label>
           <div id="homeSizeStatus" role="status"></div>
-          <div class="home-product-analysis-controls">
-            <div id="homeProductAnalysisTools" class="home-product-analysis-tools" hidden>
-              <div class="home-product-analysis-actions">
-                <button type="button" id="homeProductDrawCircle" class="home-product-analysis-secondary">Draw a Circle</button>
-                <button type="button" id="homeProductDrawPolygon" class="home-product-analysis-secondary">Custom Polygon</button>
-              </div>
-              <div class="home-product-analysis-actions">
-                <button type="button" id="homeProductFinishPolygon" class="home-product-analysis-secondary" hidden>Finish Polygon</button>
-                <button type="button" id="homeProductCancelShape" class="home-product-analysis-secondary" hidden>Cancel Shape</button>
-                <button type="button" id="homeProductAnalyze" class="home-product-analysis-primary" disabled>Analyze Products</button>
-              </div>
-              <div id="homeProductAnalysisStatus" class="home-product-analysis-status" role="status">Choose a shape to analyze products.</div>
-            </div>
-          </div>
+
         </div>
         <div id="homeProductAnalysisModal" class="home-product-analysis-modal" role="dialog" aria-modal="true" aria-labelledby="homeProductAnalysisTitle" hidden>
           <div class="home-product-analysis-backdrop" data-home-analysis-close></div>
@@ -808,7 +809,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=zonda-home-product-analysis-button-top-20261229';
+      script.src = 'app-v2_10_19.js?v=zonda-home-product-analysis-toggle-menu-20261229';
       script.onerror = () => {
         document.getElementById('statusText').textContent = 'Could not load the SCOPE map. Refresh to try again.';
       };
