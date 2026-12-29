@@ -10158,8 +10158,8 @@ function bindUI() {
       };
       const result=analysisResults;
       result.replaceChildren();
-      appendAnalysisChart(result,'Square Foot Range with Count',countBins(selectedRows.map(row=>row[2]),sqftBins));
-      appendAnalysisChart(result,'Pricing Range with Count',countBins(selectedRows.map(row=>row[12]),priceBins),'Based on Last Sale Price');
+      appendAnalysisChart(result,'Square Footage',countBins(selectedRows.map(row=>row[2]),sqftBins));
+      appendAnalysisChart(result,'Sales Price',countBins(selectedRows.map(row=>row[12]),priceBins));
       const summarizeCounts=(values,precision)=>{
         const counts=new Map();let missing=0;
         for(const value of values){
@@ -10172,13 +10172,31 @@ function bindUI() {
         if(missing)output.push({label:'No data',count:missing});
         return output;
       };
-      appendAnalysisChart(result,'Bedrooms with Count',summarizeCounts(selectedRows.map(row=>row[13]),1));
-      appendAnalysisChart(result,'Bathrooms with Count',summarizeCounts(selectedRows.map(row=>row[14]),2));
+      const bedBathCounts = new Map();
+      let missingBedBath = 0;
+      for (const row of selectedRows) {
+        const beds = Number(row[13]);
+        const baths = Number(row[14]);
+        if (!Number.isFinite(beds) || beds <= 0 || !Number.isFinite(baths) || baths <= 0) {
+          missingBedBath++;
+          continue;
+        }
+        const bedLabel = beds.toLocaleString('en-US', {maximumFractionDigits: 1});
+        const bathLabel = baths.toLocaleString('en-US', {maximumFractionDigits: 2});
+        const label = `${bedLabel} / ${bathLabel}`;
+        bedBathCounts.set(label, (bedBathCounts.get(label) || 0) + 1);
+      }
+      const bedBathEntries = Array.from(bedBathCounts, ([label, count]) => ({label, count})).sort((a, b) => {
+        const [aBeds, aBaths] = a.label.split(' / ').map(Number);
+        const [bBeds, bBaths] = b.label.split(' / ').map(Number);
+        return aBeds - bBeds || aBaths - bBaths;
+      });
+      if (missingBedBath) bedBathEntries.push({label: 'No data', count: missingBedBath});
+      appendAnalysisChart(result, 'Bed / Bath', bedBathEntries);
       const sellers=new Map();let missingSellers=0;
       for(const row of selectedRows){const name=String(row[16]||'').trim();if(!name){missingSellers++;continue;}sellers.set(name,(sellers.get(name)||0)+1);}
       const topSellers=Array.from(sellers,([label,count])=>({label,count})).sort((a,b)=>b.count-a.count||a.label.localeCompare(b.label)).slice(0,5);
-      if(missingSellers)topSellers.push({label:'No seller data',count:missingSellers});
-      appendAnalysisChart(result,'Top 5 Sellers with Count',topSellers);
+      appendAnalysisChart(result,'Top 5 Sellers',topSellers, missingSellers ? `${missingSellers.toLocaleString()} homes have no seller name` : '');
       const shapeLabel=analysisShapeType==='circle'?'Circle':'Polygon';
       analysisSummary.textContent=`${selectedRows.length.toLocaleString()} currently displayed home${selectedRows.length===1?'':'s'} inside ${shapeLabel.toLowerCase()} · active Year Built, Square Footage, and home-type filters applied.`;
       analysisModal.hidden=false;
