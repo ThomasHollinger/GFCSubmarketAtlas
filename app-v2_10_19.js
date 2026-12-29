@@ -10201,12 +10201,12 @@ function bindUI() {
         const label = `${bedLabel} / ${bathLabel}`;
         bedBathCounts.set(label, (bedBathCounts.get(label) || 0) + 1);
       }
-      const bedBathEntries = Array.from(bedBathCounts, ([label, count]) => ({label, count})).sort((a, b) => {
-        const [aBeds, aBaths] = a.label.split(' / ').map(Number);
-        const [bBeds, bBaths] = b.label.split(' / ').map(Number);
-        return aBeds - bBeds || aBaths - bBaths;
-      });
-      if (missingBedBath) bedBathEntries.push({label: 'No data', count: missingBedBath});
+      const rankedBedBath = Array.from(bedBathCounts, ([label, count]) => ({label, count}))
+        .sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+      const bedBathEntries = rankedBedBath.slice(0, 8);
+      const otherBedBathCount = rankedBedBath.slice(8).reduce((sum, entry) => sum + entry.count, 0);
+      if (otherBedBathCount) bedBathEntries.push({label: 'Others', count: otherBedBathCount});
+      if (missingBedBath) bedBathEntries.push({label: 'No Data', count: missingBedBath});
       appendAnalysisChart(result, 'Bed / Bath', bedBathEntries, '', selectedRows.length);
       const sellers=new Map();let missingSellers=0;
       for(const row of selectedRows){const name=String(row[16]||'').trim();if(!name){missingSellers++;continue;}sellers.set(name,(sellers.get(name)||0)+1);}
