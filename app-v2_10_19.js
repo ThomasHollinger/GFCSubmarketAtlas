@@ -9728,6 +9728,7 @@ function bindUI() {
     let circleCenterHandle = null;
     let circleRadiusHandle = null;
     let polygonVertexHandles = [];
+    let polygonPreviewHandles = [];
     let polygonMoveHandle = null;
     let drawMode = null;
     let savedMapInteractionState = null;
@@ -9872,8 +9873,16 @@ function bindUI() {
       polygonVertexHandles = [];
     }
 
+    function removePolygonPreviewHandles() {
+      polygonPreviewHandles.forEach(handle => {
+        if (handle && map.hasLayer(handle)) map.removeLayer(handle);
+      });
+      polygonPreviewHandles = [];
+    }
+
     function clearAnalysisShape() {
       removeEditHandles();
+      removePolygonPreviewHandles();
       if (shapeLayer && map.hasLayer(shapeLayer)) map.removeLayer(shapeLayer);
       if (polygonPreviewLayer && map.hasLayer(polygonPreviewLayer)) map.removeLayer(polygonPreviewLayer);
       shapeLayer = null;
@@ -10039,14 +10048,37 @@ function bindUI() {
       if (drawMode !== 'polygon' || !event.latlng) return;
       if (event.originalEvent) L.DomEvent.stop(event.originalEvent);
       map.closePopup();
+
+      // Clicking close to the first vertex after placing three points closes the polygon.
+      // Use screen pixels so the hit target feels consistent at different zoom levels.
+      if (polygonPoints.length >= 3) {
+        const clickPoint = map.latLngToLayerPoint(event.latlng);
+        const firstPoint = map.latLngToLayerPoint(polygonPoints[0]);
+        if (clickPoint.distanceTo(firstPoint) <= 16) {
+          finishPolygonDrawing();
+          return;
+        }
+      }
+
       polygonPoints.push(event.latlng);
+      // Show each point immediately using the same icon class/size as the finished,
+      // draggable polygon vertices. Preview handles are non-interactive so map clicks
+      // still reach this handler, and remain fixed until the polygon is completed.
+      polygonPreviewHandles.push(L.marker(event.latlng, {
+        draggable: false,
+        keyboard: false,
+        interactive: false,
+        icon: divIcon('home-analysis-vertex-handle'),
+        zIndexOffset: 1300
+      }).addTo(map));
+
       if (polygonPreviewLayer && map.hasLayer(polygonPreviewLayer)) map.removeLayer(polygonPreviewLayer);
       if (polygonPoints.length >= 3) {
         polygonPreviewLayer = L.polygon(polygonPoints, {color: '#005daa', weight: 2, fillColor: '#005daa', fillOpacity: 0.08, pane: 'scopeHomeAnalysisPane', interactive: false}).addTo(map);
       } else {
         polygonPreviewLayer = L.polyline(polygonPoints, {color: '#005daa', weight: 2, pane: 'scopeHomeAnalysisPane', interactive: false}).addTo(map);
       }
-      setAnalysisStatus(`${polygonPoints.length} polygon point${polygonPoints.length === 1 ? '' : 's'} added. Add at least 3, then finish.`);
+      setAnalysisStatus(`${polygonPoints.length} polygon point${polygonPoints.length === 1 ? '' : 's'} added. ${polygonPoints.length >= 3 ? 'Click the first point or choose Finish Polygon.' : 'Add at least 3 points.'}`);
     }
 
     function onPolygonDoubleClick(event) {
@@ -10064,6 +10096,7 @@ function bindUI() {
       restoreDrawingMode();
       if (polygonPreviewLayer && map.hasLayer(polygonPreviewLayer)) map.removeLayer(polygonPreviewLayer);
       polygonPreviewLayer = null;
+      removePolygonPreviewHandles();
       shapeLayer = L.polygon(polygonPoints, {color: '#005daa', weight: 2, fillColor: '#005daa', fillOpacity: 0.10, pane: 'scopeHomeAnalysisPane', interactive: false}).addTo(map);
       analysisShapeType = 'polygon';
       analysisShape = shapeLayer;
