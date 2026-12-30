@@ -192,7 +192,11 @@
     .legend.home-viewer-legend{zoom:1.5}
     .home-size-popup-actions{margin-top:9px}
     .home-product-analysis-top{margin:-2px 0 0 26px;padding:0 0 6px 10px;border-left:2px solid #dbe7f3}
-    .home-product-analysis-top .home-product-analysis-btn{width:100%}
+    .home-product-analysis-top .home-product-analysis-menu{width:100%}
+    .home-product-analysis-top .home-product-analysis-btn{display:block;list-style:none;width:100%;box-sizing:border-box;text-align:center}
+    .home-product-analysis-top .home-product-analysis-btn::-webkit-details-marker{display:none}
+    .home-product-analysis-top .home-product-analysis-btn::marker{content:''}
+    .home-product-analysis-menu[open]>.home-product-analysis-btn{margin-bottom:1px}
     .home-product-analysis-controls{margin-top:9px;padding-top:8px;border-top:1px solid #dbe7f3}
     .home-product-analysis-btn,.home-product-analysis-primary,.home-product-analysis-secondary,.home-product-analysis-close{border:0;border-radius:6px;cursor:pointer;font:700 12px Arial,sans-serif}
     .home-product-analysis-btn,.home-product-analysis-primary{background:#1b2a58;color:#fff;padding:8px 10px}
@@ -439,8 +443,9 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
         </div>
         <label class="check"><input type="checkbox" id="toggleHomeSize" aria-controls="homeSizeDetails"> Home Viewer</label>
         <div class="home-product-analysis-top" id="homeProductAnalysisSection" hidden>
-          <button type="button" id="homeProductAnalysisBtn" class="home-product-analysis-btn" aria-expanded="false" aria-controls="homeProductAnalysisTools">Product Analysis</button>
-          <div id="homeProductAnalysisTools" class="home-product-analysis-tools" hidden>
+          <details id="homeProductAnalysisMenu" class="home-product-analysis-menu">
+            <summary id="homeProductAnalysisBtn" class="home-product-analysis-btn" aria-controls="homeProductAnalysisTools">Product Analysis</summary>
+            <div id="homeProductAnalysisTools" class="home-product-analysis-tools">
             <div class="home-product-analysis-actions">
               <button type="button" id="homeProductDrawCircle" class="home-product-analysis-secondary">Draw a Circle</button>
               <button type="button" id="homeProductDrawPolygon" class="home-product-analysis-secondary">Custom Polygon</button>
@@ -451,7 +456,8 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
               <button type="button" id="homeProductAnalyze" class="home-product-analysis-primary" disabled>Analyze Products</button>
             </div>
             <div id="homeProductAnalysisStatus" class="home-product-analysis-status" role="status">Choose a shape to analyze products.</div>
-          </div>
+            </div>
+          </details>
         </div>
         <div id="homeSizeDetails" class="home-size-details" hidden>
           <fieldset class="home-view-mode">
@@ -809,7 +815,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=zonda-home-product-analysis-live-polygon-stats-20261229';
+      script.src = 'app-v2_10_19.js?v=zonda-home-product-analysis-native-toggle-20261230';
       script.onerror = () => {
         document.getElementById('statusText').textContent = 'Could not load the SCOPE map. Refresh to try again.';
       };

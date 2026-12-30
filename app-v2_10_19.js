@@ -9689,9 +9689,10 @@ function bindUI() {
     const townhomeCondoOnly = document.getElementById('onlyHomeSizeTownhomeCondo');
     const status = document.getElementById('homeSizeStatus');
     const productAnalysisSection = document.getElementById('homeProductAnalysisSection');
+    const productAnalysisMenu = document.getElementById('homeProductAnalysisMenu');
     const productAnalysisButton = document.getElementById('homeProductAnalysisBtn');
     const productAnalysisTools = document.getElementById('homeProductAnalysisTools');
-    if (!details || !includeTownhomeCondo || !status || !productAnalysisSection || !productAnalysisButton || !productAnalysisTools) return false;
+    if (!details || !includeTownhomeCondo || !status || !productAnalysisSection || !productAnalysisMenu || !productAnalysisButton || !productAnalysisTools) return false;
     const rangeInputs = key => Array.from(details.querySelectorAll(`[data-home-${key}]`), input => ({
       input, min: Number(input.dataset[key === 'year' ? 'homeYear' : 'homeSqft']),
       max: Number(input.dataset.homeRangeMax ?? Infinity)
@@ -10350,23 +10351,16 @@ function bindUI() {
     toggle.addEventListener('change', () => {
       if (productAnalysisSection) productAnalysisSection.hidden = !toggle.checked;
       if (!toggle.checked) {
-        if (productAnalysisTools) productAnalysisTools.setAttribute('hidden', '');
-        productAnalysisButton?.setAttribute('aria-expanded', 'false');
+        productAnalysisMenu.open = false;
         if (drawMode || analysisShape) cancelProductShape();
         closeAnalysisModal();
       }
       refresh();
     });
     if (productAnalysisSection) productAnalysisSection.hidden = !toggle.checked;
-    const toggleProductAnalysisMenu = event => {
-      const button = event.target?.closest?.('#homeProductAnalysisBtn');
-      if (!button || !productAnalysisTools || !productAnalysisSection?.contains(button)) return;
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      const opening = productAnalysisTools.hasAttribute('hidden');
-      productAnalysisTools.toggleAttribute('hidden', !opening);
-      button.setAttribute('aria-expanded', String(opening));
-      if (opening) {
+    productAnalysisMenu.addEventListener('toggle', () => {
+      productAnalysisButton.setAttribute('aria-expanded', String(productAnalysisMenu.open));
+      if (productAnalysisMenu.open) {
         setAnalysisStatus(map.getZoom() < MIN_ZOOM
           ? 'Zoom in to at least level 11 to draw a product-analysis shape.'
           : 'Choose Draw a Circle or Custom Polygon.');
@@ -10375,9 +10369,7 @@ function bindUI() {
         closeAnalysisModal();
         setAnalysisStatus('Product Analysis is off. Click the button to show the analysis options.');
       }
-    };
-    // Capture at the document level so a host-page/sidebar re-render cannot detach the click behavior.
-    document.addEventListener('click', toggleProductAnalysisMenu, true);
+    });
     details.addEventListener('click', event => {
       const button = event.target.closest('[data-home-filter-toggle]');
       if (!button || !details.contains(button)) return;
@@ -10401,32 +10393,6 @@ function bindUI() {
     return true;
   };
 })();
-
-document.addEventListener('click', event => {
-  const button = event.target?.closest?.('#homeProductAnalysisBtn');
-  if (!button) return;
-  const section = document.getElementById('homeProductAnalysisSection');
-  const tools = document.getElementById('homeProductAnalysisTools');
-  if (!section || section.hidden || !tools) return;
-  event.preventDefault();
-  event.stopPropagation();
-  const opening = tools.hasAttribute('hidden');
-  if (opening) {
-    tools.removeAttribute('hidden');
-    button.setAttribute('aria-expanded', 'true');
-    const status = document.getElementById('homeProductAnalysisStatus');
-    if (status) status.textContent = state.map && state.map.getZoom() < 11
-      ? 'Zoom in to at least level 11 to draw a product-analysis shape.'
-      : 'Choose Draw a Circle or Custom Polygon.';
-  } else {
-    tools.setAttribute('hidden', '');
-    button.setAttribute('aria-expanded', 'false');
-    // If the current Home Viewer initializer is alive, ask it to cancel the old shape/modal.
-    window.scopeCloseHomeProductAnalysis?.();
-    const status = document.getElementById('homeProductAnalysisStatus');
-    if (status) status.textContent = 'Product Analysis is off. Click the button to show the analysis options.';
-  }
-}, true);
 
 initMap();
 bindUI();
