@@ -84,6 +84,11 @@
     .new-deal-list-item:last-child{border-bottom:0}
     .new-deal-list-item:hover,.new-deal-list-item:focus{background:#edf5ff;outline:none}
     .new-deals-list-empty{padding:9px 10px;color:#64748b;font-size:12px}
+    .deal-pipeline-layer{margin-top:5px}
+    .deal-pipeline-access-badge{margin-left:auto;padding:3px 8px;border-radius:999px;background:#eef2f7;color:#64748b;font-size:11px;font-weight:700;white-space:nowrap}
+    .deal-pipeline-access-badge.unlocked{background:#dcfce7;color:#166534}
+    .deal-pipeline-details{margin:5px 0 8px 24px;padding:5px 0 0 10px;border-left:2px solid #dbe7f3}
+    .deal-pipeline-details[hidden]{display:none!important}
     .new-deal-category-filters{display:grid;gap:4px;margin-bottom:4px}
     .new-deal-category-filters .check{display:flex;align-items:center;gap:6px}
     .new-deal-filter-swatch{width:11px;height:11px;border-radius:50%;border:2px solid rgba(15,23,42,.28);flex:0 0 auto}
@@ -510,6 +515,8 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
             <div id="homeProductAnalysisResults" class="home-product-analysis-results"></div>
           </section>
         </div>
+        <label class="check deal-pipeline-layer"><input type="checkbox" id="toggleDealPipeline" aria-controls="dealPipelineDetails"> Deal Pipeline <span id="dealPipelineAccessBadge" class="deal-pipeline-access-badge">Private</span></label>
+        <div id="dealPipelineDetails" class="deal-pipeline-details" hidden>
         <div class="new-deals-panel">
           <div class="new-deal-category-filters">
             <label class="check"><input type="checkbox" id="toggleNewDeals"><span class="new-deal-filter-swatch new-deal" aria-hidden="true"></span> New Deals <span id="newDealsCountBadge">Private</span></label>
@@ -545,6 +552,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
             </div>
           </div>
           <div id="newDealsHint" class="new-deals-hint">Deals are private. Enter the team password to view the pins.</div>
+        </div>
         </div>
         <label class="check"><input type="checkbox" id="toggleDemographics"> Demographics <span id="demographicsCountBadge">Loaded</span></label>
 
@@ -814,7 +822,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=zonda-home-polygon-progress-close-20261230';
+      script.src = 'app-v2_10_19.js?v=zonda-deal-pipeline-password-layer-20261230';
       script.onerror = () => {
         document.getElementById('statusText').textContent = 'Could not load the SCOPE map. Refresh to try again.';
       };

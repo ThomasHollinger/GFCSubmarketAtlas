@@ -2844,6 +2844,10 @@ function clearPrivateNewDealsData() {
   state.newDeals = [];
   state.newDealsCloudLoaded = false;
   state.newDealsListExpanded = false;
+  const pipelineToggle = document.getElementById('toggleDealPipeline');
+  const pipelineDetails = document.getElementById('dealPipelineDetails');
+  if (pipelineToggle) pipelineToggle.checked = false;
+  if (pipelineDetails) pipelineDetails.hidden = true;
   state.newDealsAddMode = false;
   state.newDealsAddCategory = null;
   state.newDealsAddCategoryChooserOpen = false;
@@ -2987,6 +2991,11 @@ function updateNewDealsAuthUI(message = '') {
   const status = document.getElementById('newDealsAuthStatus');
   const configured = firebaseNewDealsConfigured();
   const authorized = newDealAuthorizedUser(state.newDealsUser);
+  const accessBadge = document.getElementById('dealPipelineAccessBadge');
+  if (accessBadge) {
+    accessBadge.textContent = authorized ? 'Unlocked' : 'Private';
+    accessBadge.classList.toggle('unlocked', authorized);
+  }
   const badge = document.getElementById('newDealsCountBadge');
   const coldBadge = document.getElementById('coldDealsCountBadge');
   const deadBadge = document.getElementById('deadDealsCountBadge');
@@ -9260,6 +9269,10 @@ function bindUI() {
       if (!ok) {
         e.target.checked = false;
         state.newDealFilters[category] = false;
+        const pipelineToggle = document.getElementById('toggleDealPipeline');
+        const pipelineDetails = document.getElementById('dealPipelineDetails');
+        if (pipelineToggle) pipelineToggle.checked = false;
+        if (pipelineDetails) pipelineDetails.hidden = true;
         rebuildNewDealsLayer();
         updateNewDealsUI();
         return;
@@ -9279,6 +9292,38 @@ function bindUI() {
     if (!anyNewDealCategoryEnabled()) state.newDealsListExpanded = false;
     updateNewDealsUI();
   };
+  const dealPipelineToggle = document.getElementById('toggleDealPipeline');
+  const dealPipelineDetails = document.getElementById('dealPipelineDetails');
+  dealPipelineToggle?.addEventListener('change', async event => {
+    if (event.target.checked) {
+      const allowed = await authorizeNewDealEditing();
+      if (!allowed) {
+        event.target.checked = false;
+        if (dealPipelineDetails) dealPipelineDetails.hidden = true;
+        return;
+      }
+      if (dealPipelineDetails) dealPipelineDetails.hidden = false;
+      subscribeToPrivateNewDeals();
+      updateNewDealsAuthUI();
+      return;
+    }
+
+    if (dealPipelineDetails) dealPipelineDetails.hidden = true;
+    state.newDealFilters.newDeal = false;
+    state.newDealFilters.coldLead = false;
+    state.newDealFilters.deadDeal = false;
+    ['toggleNewDeals', 'toggleColdDeals', 'toggleDeadDeals'].forEach(id => {
+      const input = document.getElementById(id);
+      if (input) input.checked = false;
+    });
+    state.newDealsListExpanded = false;
+    state.newDealsAddMode = false;
+    state.newDealsAddCategory = null;
+    state.newDealsAddCategoryChooserOpen = false;
+    rebuildNewDealsLayer();
+    updateNewDealsUI();
+  });
+
   document.getElementById('toggleNewDeals')?.addEventListener('change', e => handlePrivateDealCategoryToggle(e, NEW_DEAL_CATEGORY.NEW_DEAL));
   document.getElementById('toggleColdDeals')?.addEventListener('change', e => handlePrivateDealCategoryToggle(e, NEW_DEAL_CATEGORY.COLD_LEAD));
   document.getElementById('toggleDeadDeals')?.addEventListener('change', e => handlePrivateDealCategoryToggle(e, NEW_DEAL_CATEGORY.DEAD_DEAL));
