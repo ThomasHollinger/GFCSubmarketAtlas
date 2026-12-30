@@ -38,7 +38,7 @@ const state = {
   newDealsUnsubscribe: null,
   newDealsCloudLoaded: false,
   newDealsListExpanded: false,
-  newDealFilters: { newDeal: false, coldLead: false, deadDeal: false },
+  newDealFilters: { newDeal: false, coldLead: false, deadDeal: false, greenfolderedDeal: false },
   selectedNewDealIds: new Set(),
   healthcareLayer: null,
   addressLayer: null,
@@ -2710,15 +2710,17 @@ function openNewDealMarketPreview(deal, radiusMiles) {
 
 const NEW_DEALS_STORAGE_KEY = 'gcsa.newDeals.v1';
 const NEW_DEALS_COLLECTION = 'newDeals';
-const NEW_DEAL_CATEGORY = Object.freeze({ NEW_DEAL: 'newDeal', COLD_LEAD: 'coldLead', DEAD_DEAL: 'deadDeal' });
+const NEW_DEAL_CATEGORY = Object.freeze({ NEW_DEAL: 'newDeal', COLD_LEAD: 'coldLead', DEAD_DEAL: 'deadDeal', GREENFOLDERED_DEAL: 'greenfolderedDeal' });
 const NEW_DEAL_CATEGORY_ORDER = Object.freeze([
   NEW_DEAL_CATEGORY.NEW_DEAL,
   NEW_DEAL_CATEGORY.COLD_LEAD,
-  NEW_DEAL_CATEGORY.DEAD_DEAL
+  NEW_DEAL_CATEGORY.DEAD_DEAL,
+  NEW_DEAL_CATEGORY.GREENFOLDERED_DEAL
 ]);
 
 function newDealCategory(deal) {
   const value = String(deal?.category || '').trim().toLowerCase();
+  if (['greenfoldereddeal', 'greenfoldered-deal', 'greenfoldered_deal', 'greenfoldered', 'green-foldered', 'green_foldered'].includes(value)) return NEW_DEAL_CATEGORY.GREENFOLDERED_DEAL;
   if (['deaddeal', 'dead-deal', 'dead_deal', 'dead'].includes(value)) return NEW_DEAL_CATEGORY.DEAD_DEAL;
   return ['coldlead', 'cold-lead', 'cold_lead', 'cold'].includes(value)
     ? NEW_DEAL_CATEGORY.COLD_LEAD
@@ -2731,6 +2733,7 @@ function newDealCategoryLabel(dealOrCategory) {
     : newDealCategory(dealOrCategory);
   if (category === NEW_DEAL_CATEGORY.COLD_LEAD) return 'Cold Deal';
   if (category === NEW_DEAL_CATEGORY.DEAD_DEAL) return 'Dead Deal';
+  if (category === NEW_DEAL_CATEGORY.GREENFOLDERED_DEAL) return 'Greenfoldered Deal';
   return 'New Deal';
 }
 
@@ -2738,6 +2741,7 @@ function newDealCategoryPluralLabel(category) {
   const normalized = newDealCategory({ category });
   if (normalized === NEW_DEAL_CATEGORY.COLD_LEAD) return 'Cold Deals';
   if (normalized === NEW_DEAL_CATEGORY.DEAD_DEAL) return 'Dead Deals';
+  if (normalized === NEW_DEAL_CATEGORY.GREENFOLDERED_DEAL) return 'Greenfoldered Deals';
   return 'New Deals';
 }
 
@@ -2745,6 +2749,7 @@ function newDealCategoryToggleId(category) {
   const normalized = newDealCategory({ category });
   if (normalized === NEW_DEAL_CATEGORY.COLD_LEAD) return 'toggleColdDeals';
   if (normalized === NEW_DEAL_CATEGORY.DEAD_DEAL) return 'toggleDeadDeals';
+  if (normalized === NEW_DEAL_CATEGORY.GREENFOLDERED_DEAL) return 'toggleGreenfolderedDeals';
   return 'toggleNewDeals';
 }
 
@@ -2854,7 +2859,8 @@ function clearPrivateNewDealsData() {
   state.newDealFilters.newDeal = false;
   state.newDealFilters.coldLead = false;
   state.newDealFilters.deadDeal = false;
-  ['toggleNewDeals', 'toggleColdDeals', 'toggleDeadDeals'].forEach(id => {
+  state.newDealFilters.greenfolderedDeal = false;
+  ['toggleNewDeals', 'toggleColdDeals', 'toggleDeadDeals', 'toggleGreenfolderedDeals'].forEach(id => {
     const toggle = document.getElementById(id);
     if (toggle) toggle.checked = false;
   });
@@ -2949,7 +2955,9 @@ function newDealIcon(deal) {
   const category = newDealCategory(deal);
   const markerClass = category === NEW_DEAL_CATEGORY.COLD_LEAD
     ? 'new-deal-marker cold-lead-marker'
-    : (category === NEW_DEAL_CATEGORY.DEAD_DEAL ? 'new-deal-marker dead-deal-marker' : 'new-deal-marker');
+    : (category === NEW_DEAL_CATEGORY.DEAD_DEAL
+      ? 'new-deal-marker dead-deal-marker'
+      : (category === NEW_DEAL_CATEGORY.GREENFOLDERED_DEAL ? 'new-deal-marker greenfoldered-deal-marker' : 'new-deal-marker'));
   return L.divIcon({
     className: '',
     html: `<div class="${markerClass}">${initial}</div>`,
@@ -2999,6 +3007,7 @@ function updateNewDealsAuthUI(message = '') {
   const badge = document.getElementById('newDealsCountBadge');
   const coldBadge = document.getElementById('coldDealsCountBadge');
   const deadBadge = document.getElementById('deadDealsCountBadge');
+  const greenfolderedBadge = document.getElementById('greenfolderedDealsCountBadge');
   const addBtn = document.getElementById('addNewDealPin');
   const listBtn = document.getElementById('toggleNewDealsList');
   if (status) {
@@ -3010,6 +3019,7 @@ function updateNewDealsAuthUI(message = '') {
   if (badge) badge.textContent = authorized ? `${newDealCategoryCount(NEW_DEAL_CATEGORY.NEW_DEAL)} deals` : 'Private';
   if (coldBadge) coldBadge.textContent = authorized ? `${newDealCategoryCount(NEW_DEAL_CATEGORY.COLD_LEAD)} deals` : 'Private';
   if (deadBadge) deadBadge.textContent = authorized ? `${newDealCategoryCount(NEW_DEAL_CATEGORY.DEAD_DEAL)} deals` : 'Private';
+  if (greenfolderedBadge) greenfolderedBadge.textContent = authorized ? `${newDealCategoryCount(NEW_DEAL_CATEGORY.GREENFOLDERED_DEAL)} deals` : 'Private';
   if (addBtn) addBtn.disabled = !configured || !authorized;
   if (listBtn) {
     listBtn.disabled = !authorized;
@@ -3079,8 +3089,8 @@ function renderNewDealsSidebarList() {
     const empty = document.createElement('div');
     empty.className = 'new-deals-list-empty';
     empty.textContent = state.builderFilters.SelectedCommunities
-      ? 'No selected New Deal, Cold Deal, or Dead Deal pins.'
-      : (anyNewDealCategoryEnabled() ? 'No pins in the selected category.' : 'Select New Deals, Cold Deals, and/or Dead Deals to show pins.');
+      ? 'No selected New Deal, Cold Deal, Dead Deal, or Greenfoldered Deal pins.'
+      : (anyNewDealCategoryEnabled() ? 'No pins in the selected category.' : 'Select New Deals, Cold Deals, Dead Deals, and/or Greenfoldered Deals to show pins.');
     list.appendChild(empty);
     return;
   }
@@ -3307,6 +3317,10 @@ async function changeNewDealCategory(deal, requestedCategory) {
       updatedAt: new Date().toISOString()
     });
     if (!state.builderFilters.SelectedCommunities) {
+      const pipelineToggle = document.getElementById('toggleDealPipeline');
+      const pipelineDetails = document.getElementById('dealPipelineDetails');
+      if (pipelineToggle) pipelineToggle.checked = true;
+      if (pipelineDetails) pipelineDetails.hidden = false;
       state.newDealFilters[next] = true;
       const nextToggle = document.getElementById(newDealCategoryToggleId(next));
       if (nextToggle) nextToggle.checked = true;
@@ -3421,11 +3435,7 @@ function newDealPopupContent(deal) {
   const submarketText = deal.submarket ? escapeHtml(deal.submarket) : 'Outside submarket boundary';
   const category = newDealCategory(deal);
   const categoryLabel = newDealCategoryLabel(deal);
-  const conversionTargets = category === NEW_DEAL_CATEGORY.NEW_DEAL
-    ? [NEW_DEAL_CATEGORY.DEAD_DEAL, NEW_DEAL_CATEGORY.COLD_LEAD]
-    : (category === NEW_DEAL_CATEGORY.COLD_LEAD
-      ? [NEW_DEAL_CATEGORY.NEW_DEAL, NEW_DEAL_CATEGORY.DEAD_DEAL]
-      : [NEW_DEAL_CATEGORY.NEW_DEAL, NEW_DEAL_CATEGORY.COLD_LEAD]);
+  const conversionTargets = NEW_DEAL_CATEGORY_ORDER.filter(target => target !== category);
   const conversionButtons = conversionTargets
     .map(target => `<button type="button" class="new-deal-category-btn" data-target-category="${target}">Change to ${newDealCategoryLabel(target)}</button>`)
     .join('');
@@ -3867,13 +3877,19 @@ function exportPrivateDealCategoryKml(category) {
   const categorySingular = newDealCategoryLabel(normalizedCategory);
   const filename = normalizedCategory === NEW_DEAL_CATEGORY.COLD_LEAD
     ? 'Cold_Deals.kml'
-    : (normalizedCategory === NEW_DEAL_CATEGORY.DEAD_DEAL ? 'Dead_Deals.kml' : 'New_Deals.kml');
+    : (normalizedCategory === NEW_DEAL_CATEGORY.DEAD_DEAL
+      ? 'Dead_Deals.kml'
+      : (normalizedCategory === NEW_DEAL_CATEGORY.GREENFOLDERED_DEAL ? 'Greenfoldered_Deals.kml' : 'New_Deals.kml'));
   const styleId = normalizedCategory === NEW_DEAL_CATEGORY.COLD_LEAD
     ? 'coldDealStyle'
-    : (normalizedCategory === NEW_DEAL_CATEGORY.DEAD_DEAL ? 'deadDealStyle' : 'newDealStyle');
+    : (normalizedCategory === NEW_DEAL_CATEGORY.DEAD_DEAL
+      ? 'deadDealStyle'
+      : (normalizedCategory === NEW_DEAL_CATEGORY.GREENFOLDERED_DEAL ? 'greenfolderedDealStyle' : 'newDealStyle'));
   const iconName = normalizedCategory === NEW_DEAL_CATEGORY.COLD_LEAD
     ? 'blu-circle.png'
-    : (normalizedCategory === NEW_DEAL_CATEGORY.DEAD_DEAL ? 'red-circle.png' : 'orange-circle.png');
+    : (normalizedCategory === NEW_DEAL_CATEGORY.DEAD_DEAL
+      ? 'red-circle.png'
+      : (normalizedCategory === NEW_DEAL_CATEGORY.GREENFOLDERED_DEAL ? 'grn-circle.png' : 'orange-circle.png'));
   const deals = (state.newDeals || []).filter(deal => newDealCategory(deal) === normalizedCategory);
   if (!deals.length) {
     alert(`There are no ${categoryName} to export.`);
@@ -3907,6 +3923,7 @@ function exportPrivateDealCategoryKml(category) {
 function exportNewDealsKml() { exportPrivateDealCategoryKml(NEW_DEAL_CATEGORY.NEW_DEAL); }
 function exportColdDealsKml() { exportPrivateDealCategoryKml(NEW_DEAL_CATEGORY.COLD_LEAD); }
 function exportDeadDealsKml() { exportPrivateDealCategoryKml(NEW_DEAL_CATEGORY.DEAD_DEAL); }
+function exportGreenfolderedDealsKml() { exportPrivateDealCategoryKml(NEW_DEAL_CATEGORY.GREENFOLDERED_DEAL); }
 
 function downloadBlob(filename, blob) {
   const a = document.createElement('a');
@@ -9234,15 +9251,18 @@ function bindUI() {
         state.newDealFilters.newDeal = false;
         state.newDealFilters.coldLead = false;
         state.newDealFilters.deadDeal = false;
+        state.newDealFilters.greenfolderedDeal = false;
         state.newDealsAddMode = false;
         state.newDealsAddCategory = null;
         state.newDealsAddCategoryChooserOpen = false;
         const newDealsToggle = document.getElementById('toggleNewDeals');
         const coldDealsToggle = document.getElementById('toggleColdDeals');
         const deadDealsToggle = document.getElementById('toggleDeadDeals');
+        const greenfolderedDealsToggle = document.getElementById('toggleGreenfolderedDeals');
         if (newDealsToggle) newDealsToggle.checked = false;
         if (coldDealsToggle) coldDealsToggle.checked = false;
         if (deadDealsToggle) deadDealsToggle.checked = false;
+        if (greenfolderedDealsToggle) greenfolderedDealsToggle.checked = false;
         state.builderLabelsVisible = true;
         const labelsToggle = document.getElementById('toggleBuilderLabels');
         if (labelsToggle) labelsToggle.checked = true;
@@ -9312,7 +9332,8 @@ function bindUI() {
     state.newDealFilters.newDeal = false;
     state.newDealFilters.coldLead = false;
     state.newDealFilters.deadDeal = false;
-    ['toggleNewDeals', 'toggleColdDeals', 'toggleDeadDeals'].forEach(id => {
+    state.newDealFilters.greenfolderedDeal = false;
+    ['toggleNewDeals', 'toggleColdDeals', 'toggleDeadDeals', 'toggleGreenfolderedDeals'].forEach(id => {
       const input = document.getElementById(id);
       if (input) input.checked = false;
     });
@@ -9327,6 +9348,7 @@ function bindUI() {
   document.getElementById('toggleNewDeals')?.addEventListener('change', e => handlePrivateDealCategoryToggle(e, NEW_DEAL_CATEGORY.NEW_DEAL));
   document.getElementById('toggleColdDeals')?.addEventListener('change', e => handlePrivateDealCategoryToggle(e, NEW_DEAL_CATEGORY.COLD_LEAD));
   document.getElementById('toggleDeadDeals')?.addEventListener('change', e => handlePrivateDealCategoryToggle(e, NEW_DEAL_CATEGORY.DEAD_DEAL));
+  document.getElementById('toggleGreenfolderedDeals')?.addEventListener('change', e => handlePrivateDealCategoryToggle(e, NEW_DEAL_CATEGORY.GREENFOLDERED_DEAL));
   document.getElementById('toggleNewDealsList')?.addEventListener('click', async () => {
     if (!newDealAuthorizedUser(state.newDealsUser)) {
       if (!(await authorizeNewDealEditing())) return;
@@ -9485,6 +9507,7 @@ function bindUI() {
   document.getElementById('downloadNewDealsKml')?.addEventListener('click', exportNewDealsKml);
   document.getElementById('downloadColdDealsKml')?.addEventListener('click', exportColdDealsKml);
   document.getElementById('downloadDeadDealsKml')?.addEventListener('click', exportDeadDealsKml);
+  document.getElementById('downloadGreenfolderedDealsKml')?.addEventListener('click', exportGreenfolderedDealsKml);
   document.getElementById('mapThemeSelect').addEventListener('change', e => {
     const theme = e.target.value;
     const homeSize = document.getElementById('toggleHomeSize');
