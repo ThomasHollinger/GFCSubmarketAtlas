@@ -89,13 +89,18 @@
     .deal-pipeline-access-badge.unlocked{background:#dcfce7;color:#166534}
     .deal-pipeline-details{margin:5px 0 8px 24px;padding:5px 0 0 10px;border-left:2px solid #dbe7f3}
     .deal-pipeline-details[hidden]{display:none!important}
-    .new-deal-category-filters{display:grid;gap:4px;margin-bottom:4px}
-    .new-deal-category-filters .check{display:flex;align-items:center;gap:6px}
+    .new-deal-category-filters{display:grid;gap:7px;margin:0 0 9px;padding:0;}
+    .new-deal-category-filters .check{display:grid;grid-template-columns:16px 14px minmax(0,1fr) auto;align-items:center;column-gap:8px;width:100%;min-height:28px;margin:0;padding:0;box-sizing:border-box;text-align:left}
+    .new-deal-category-filters .check input[type="checkbox"]{width:16px;height:16px;margin:0;justify-self:start}
+    .new-deal-category-name{min-width:0;text-align:left;white-space:normal}
+    .new-deal-category-filters .new-deal-filter-swatch{justify-self:start}
+    .new-deal-category-filters .deal-count-badge{justify-self:end;margin-left:0}
     .new-deal-filter-swatch{width:11px;height:11px;border-radius:50%;border:2px solid rgba(15,23,42,.28);flex:0 0 auto}
     .new-deal-filter-swatch.new-deal{background:#ff7a00}
     .new-deal-filter-swatch.cold-lead{background:#2563eb}
     .new-deal-filter-swatch.dead-deal{background:#dc2626}
     .new-deal-filter-swatch.greenfoldered-deal{background:#16a34a}
+    .new-deal-category-filters span[id$="CountBadge"]{justify-self:end;white-space:nowrap}
     .new-deal-category-heading{padding:8px 10px;background:#17365d;color:#fff;font-size:12px;font-weight:900;letter-spacing:.02em}
     .new-deal-marker{background:#ff7a00 !important;border-color:#b45309 !important;color:#fff !important}
     .new-deal-marker.cold-lead-marker{background:#2563eb !important;border-color:#1e3a8a !important;color:#fff !important}
@@ -522,10 +527,10 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
         <div id="dealPipelineDetails" class="deal-pipeline-details" hidden>
         <div class="new-deals-panel">
           <div class="new-deal-category-filters">
-            <label class="check"><input type="checkbox" id="toggleNewDeals"><span class="new-deal-filter-swatch new-deal" aria-hidden="true"></span> New Deals <span id="newDealsCountBadge">Private</span></label>
-            <label class="check"><input type="checkbox" id="toggleColdDeals"><span class="new-deal-filter-swatch cold-lead" aria-hidden="true"></span> Cold Deals <span id="coldDealsCountBadge">Private</span></label>
-            <label class="check"><input type="checkbox" id="toggleDeadDeals"><span class="new-deal-filter-swatch dead-deal" aria-hidden="true"></span> Dead Deals <span id="deadDealsCountBadge">Private</span></label>
-            <label class="check"><input type="checkbox" id="toggleGreenfolderedDeals"><span class="new-deal-filter-swatch greenfoldered-deal" aria-hidden="true"></span> Greenfoldered Deals <span id="greenfolderedDealsCountBadge">Private</span></label>
+            <label class="check"><input type="checkbox" id="toggleNewDeals"><span class="new-deal-filter-swatch new-deal" aria-hidden="true"></span><span class="new-deal-category-name">New Deals</span><span id="newDealsCountBadge">Private</span></label>
+            <label class="check"><input type="checkbox" id="toggleColdDeals"><span class="new-deal-filter-swatch cold-lead" aria-hidden="true"></span><span class="new-deal-category-name">Cold Deals</span><span id="coldDealsCountBadge">Private</span></label>
+            <label class="check"><input type="checkbox" id="toggleDeadDeals"><span class="new-deal-filter-swatch dead-deal" aria-hidden="true"></span><span class="new-deal-category-name">Dead Deals</span><span id="deadDealsCountBadge">Private</span></label>
+            <label class="check"><input type="checkbox" id="toggleGreenfolderedDeals"><span class="new-deal-filter-swatch greenfoldered-deal" aria-hidden="true"></span><span class="new-deal-category-name">Greenfoldered Deals</span><span id="greenfolderedDealsCountBadge">Private</span></label>
           </div>
           <button id="toggleNewDealsList" class="new-deals-list-toggle" type="button" aria-expanded="false" hidden disabled>Show Deals</button>
           <div id="newDealsSidebarList" class="new-deals-sidebar-list" hidden></div>
@@ -828,7 +833,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=greenfoldered-deals-type-20261230';
+      script.src = 'app-v2_10_19.js?v=deal-pipeline-left-alignment-20261230';
       script.onerror = () => {
         document.getElementById('statusText').textContent = 'Could not load the SCOPE map. Refresh to try again.';
       };
