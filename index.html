@@ -192,11 +192,11 @@
     .legend.home-viewer-legend{zoom:1.5}
     .home-size-popup-actions{margin-top:9px}
     .home-product-analysis-top{margin:-2px 0 0 26px;padding:0 0 6px 10px;border-left:2px solid #dbe7f3}
-    .home-product-analysis-top .home-product-analysis-menu{width:100%}
-    .home-product-analysis-top .home-product-analysis-btn{display:block;list-style:none;width:100%;box-sizing:border-box;text-align:center;cursor:pointer}
-    .home-product-analysis-top .home-product-analysis-btn::-webkit-details-marker{display:none}
-    .home-product-analysis-top .home-product-analysis-btn::marker{content:''}
-    .home-product-analysis-menu[open]>.home-product-analysis-btn{margin-bottom:1px}
+    .home-product-analysis-state{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+    .home-product-analysis-top .home-product-analysis-btn{display:block;width:100%;box-sizing:border-box;text-align:center;cursor:pointer}
+    .home-product-analysis-state:focus-visible+.home-product-analysis-btn{outline:2px solid #005daa;outline-offset:2px}
+    .home-product-analysis-tools{display:none;padding-top:7px}
+    .home-product-analysis-state:checked~.home-product-analysis-tools{display:block!important}
     .home-product-analysis-controls{margin-top:9px;padding-top:8px;border-top:1px solid #dbe7f3}
     .home-product-analysis-btn,.home-product-analysis-primary,.home-product-analysis-secondary,.home-product-analysis-close{border:0;border-radius:6px;cursor:pointer;font:700 12px Arial,sans-serif}
     .home-product-analysis-btn,.home-product-analysis-primary{background:#1b2a58;color:#fff;padding:8px 10px}
@@ -443,9 +443,9 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
         </div>
         <label class="check"><input type="checkbox" id="toggleHomeSize" aria-controls="homeSizeDetails"> Home Viewer</label>
         <div class="home-product-analysis-top" id="homeProductAnalysisSection" hidden>
-          <details id="homeProductAnalysisMenu" class="home-product-analysis-menu">
-            <summary id="homeProductAnalysisBtn" class="home-product-analysis-btn" aria-controls="homeProductAnalysisTools">Product Analysis</summary>
-            <div id="homeProductAnalysisTools" class="home-product-analysis-tools">
+          <input type="checkbox" id="homeProductAnalysisToggle" class="home-product-analysis-state" aria-controls="homeProductAnalysisTools">
+          <label for="homeProductAnalysisToggle" id="homeProductAnalysisBtn" class="home-product-analysis-btn">Product Analysis</label>
+          <div id="homeProductAnalysisTools" class="home-product-analysis-tools">
             <div class="home-product-analysis-actions">
               <button type="button" id="homeProductDrawCircle" class="home-product-analysis-secondary">Draw a Circle</button>
               <button type="button" id="homeProductDrawPolygon" class="home-product-analysis-secondary">Custom Polygon</button>
@@ -456,8 +456,6 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
               <button type="button" id="homeProductAnalyze" class="home-product-analysis-primary" disabled>Analyze Products</button>
             </div>
             <div id="homeProductAnalysisStatus" class="home-product-analysis-status" role="status">Choose a shape to analyze products.</div>
-            </div>
-          </details>
         </div>
         <div id="homeSizeDetails" class="home-size-details" hidden>
           <fieldset class="home-view-mode">
@@ -815,7 +813,7 @@ body.street-view-mode .leaflet-control-container{visibility:hidden}
       const script = document.createElement('script');
       // The current SCOPE application file is deployed at the repository root.
       // Point directly to it so the updated NCES loader is used.
-      script.src = 'app-v2_10_19.js?v=zonda-home-product-analysis-disclosure-fix-20261230';
+      script.src = 'app-v2_10_19.js?v=zonda-home-product-analysis-css-toggle-20261230';
       script.onerror = () => {
         document.getElementById('statusText').textContent = 'Could not load the SCOPE map. Refresh to try again.';
       };
