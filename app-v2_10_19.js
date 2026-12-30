@@ -10248,20 +10248,6 @@ function bindUI() {
     map.getPane('scopeHomeAnalysisPane').style.zIndex = 630;
     map.getPane('scopeHomeAnalysisPane').style.pointerEvents = 'none';
 
-    document.getElementById('homeProductAnalysisBtn')?.addEventListener('click', () => {
-      if (!toggle.checked) {
-        setAnalysisStatus('Turn on Home Viewer before starting Product Analysis.');
-        productAnalysisTools.hidden=false;
-        return;
-      }
-      if (map.getZoom() < MIN_ZOOM) {
-        setAnalysisStatus('Zoom in to at least level 11 to draw a product-analysis shape.');
-        productAnalysisTools.hidden=false;
-        return;
-      }
-      productAnalysisTools.hidden=!productAnalysisTools.hidden;
-      if (!productAnalysisTools.hidden) setAnalysisStatus('Choose Draw a Circle or Custom Polygon.');
-    });
     document.getElementById('homeProductDrawCircle')?.addEventListener('click', beginCircleDrawing);
     document.getElementById('homeProductDrawPolygon')?.addEventListener('click', beginPolygonDrawing);
     finishPolygonButton?.addEventListener('click', finishPolygonDrawing);
@@ -10359,9 +10345,7 @@ function bindUI() {
     if (productAnalysisSection) productAnalysisSection.hidden = !toggle.checked;
     productAnalysisToggle.addEventListener('change', () => {
       if (productAnalysisToggle.checked) {
-        setAnalysisStatus(map.getZoom() < MIN_ZOOM
-          ? 'Zoom in to at least level 11 to draw a product-analysis shape.'
-          : 'Choose Draw a Circle or Custom Polygon.');
+        setAnalysisStatus('');
       } else {
         if (drawMode || analysisShape) cancelProductShape();
         closeAnalysisModal();
