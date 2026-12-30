@@ -10370,6 +10370,7 @@ function bindUI() {
         setAnalysisStatus('Product Analysis is off. Click the button to show the analysis options.');
       }
     });
+
     details.addEventListener('click', event => {
       const button = event.target.closest('[data-home-filter-toggle]');
       if (!button || !details.contains(button)) return;
